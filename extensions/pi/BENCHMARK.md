@@ -365,3 +365,175 @@ unmeasured: a new benchmark run is needed. Round 3's 21 gnosh trials cost $9.16 
 (about $12 on the proxy, which also saw the side calls and the first attempts); a gnosh-only round on this build
 would cost about the same, and both arms about $20 to $24. The proxy's key had about $38 left when this was written.
 
+
+## Results (round 4 and round 5, 2026-11-27 to 11-29)
+
+Both rounds use the same 7 tasks, 3 attempts each, 128K window, 32K reserve, `keepRecent` 20K, max output 32K,
+deepseek-v4.1-flash through the proxy with `-check-effort off`. Round 4 ran both arms on the build of PR #14 (the todo
+line and the automatic keep); round 5 ran the gnosh arm only, on PR #15. The analysis is in `bench/r4-r5/`
+(`analyze_r5.py`, which reads the Harbor job directories and the sessions' logs, and its output
+`r5-analysis.md`/`.json`; `r4-diagnosis-interim.md` is the note written when 40 of the 42 trials of round 4 were done).
+
+**The extension did not pass more tasks than plain pi in either round: 11/21 (r3), 7/21 (r4) and 6/21 (r5) for the
+extension, against 9/21 (r3) and 13/21 (r4) for plain pi.**
+
+| | plain pi, r3 | plain pi, r4 | pi-gnosh, r3 | pi-gnosh, r4 | pi-gnosh, r5 |
+|---|---|---|---|---|---|
+| passed | 9/21 | **13/21** | **11/21** | 7/21 | 6/21 |
+| agent timeouts | 2 | 3 | 2 | 4 | 3 |
+| cost, list price of the sessions' own usage | $8.55 | $7.34 | $9.16 | $6.85 | $6.52 |
+| cost, proxy ledger (all attempts and side calls, lost work included) | $11.27 | $10.81 | $12.31 | $7.13 | $6.74 |
+
+(The round 3 ledger figures are the sums over the time window of round 3. The ledger counts trials that a box reset
+killed; see "Box resets" below.)
+
+| task | plain r3 | plain r4 | gnosh r3 | gnosh r4 | gnosh r5 |
+|---|---|---|---|---|---|
+| dna-assembly | 0,0,0 | 0t,1,1 | 0,0,0 | 0t,0,1 | 0t,0,0 |
+| dna-insert | 0,0,1 | 1,0,1t | 1,1,0 | 0,0,0 | 0,0,0 |
+| gcode-to-text | 0t,1,1 | 1,1,0t | 1,0,1t | 0,0t,1t | 0t,1,0t |
+| intrastat-meldung | 0,0t,0 | 0,0,0 | 0,0,0 | 0,0,0 | 0,0,0 |
+| mteb-leaderboard | 1,1,1 | 1,1,1 | 1,0t,1 | 1t,1,1 | 1,1,1 |
+| vpp-loss-divergence | 1,0,0 | 0,1,0 | 1,1,1 | 1,0,0 | 1,1,0 |
+| wal-recovery-ordering | 0,1,1 | 1,1,1 | 0,1,1 | 0,1,0 | 0,0,0 |
+| **total** | **9** | **13** | **11** | **7** | **6** |
+
+(One result per attempt: 1 pass, 0 fail, `t` the agent hit its time limit; a trial that hit it can still have
+passed.)
+
+Counters, for the gnosh arms (r3 is the build before PR #14; r4 and r5 have it):
+
+| | r3-gnosh | r4-gnosh | r5-gnosh |
+|---|---|---|---|
+| pi summaries written | 57 | **0** | **0** |
+| pi summaries that failed (of those, "generation hit the token cap") | 0 | 21 (19) | 0 |
+| compactions the extension cancelled because a slide was enough | 33 | 71 | 51 |
+| slides | 33 | 83 | 51 |
+| digest keeps (the automatic keep) | 0 | 27 | 7 |
+| digest keeps that failed | 0 | 1 | 2 |
+| todo lines said / followed by a todo in the next replies | 0 / 0 | 19 / 15 | 7 / 6 |
+| pushes / pops of todos | 100 / 89 | 234 / 172 | 148 / 143 |
+| re-asks after a reply of reasoning alone | 0 | 0 | 0 |
+| bare replies (reasoning alone, no call, no text) | 0 | 1 | 0 |
+| calls refused for the todo depth limit | 0 | 0 | 0 |
+| deepest todo path (levels); trials past 4 | 3; 0 | **54**; 2 | 8; 1 |
+| provider error replies (pi retries them) | 6 | 39 | 59 |
+
+Plain pi in the same counters: summaries written 86 (r3) and 67 (r4), failed 7 (all the token cap) and 1; provider error
+replies 4 and 39.
+
+### Round 4 (both arms, PR #14)
+
+PR #14 did what it was written to do mechanically. The gnosh arm made no pi summary in round 4 (57 in round 3) and
+slid instead, 83 times, the automatic keep wrote 27 digests, and the todo line was followed 15 times in 19. The
+pass rate did not follow: 7/21 against 13/21 for plain pi in the same round and 11/21 for the extension in round 3.
+
+What we think happened (from the 40 of 42 trials that were done at the time; the last two trials, plain pi on
+`vpp-loss-divergence`, changed nothing in it):
+
+1. **Most of the drop against round 3 is noise.** On the five tasks other than `vpp-loss-divergence` and
+   `intrastat-meldung` (15 trials per arm) the passes were plain r3 8, gnosh r3 8, plain r4 12, gnosh r4 6. Two-sided Fisher: gnosh r3
+   against gnosh r4 p=0.72, plain r3 against plain r4 p=0.25, gnosh r4 against plain r4 p=0.06. The failed `dna-insert`
+   trials (Tm gap above 5 °C twice, an annealed part above 45 nt once) have the same asserts as plain pi's failures in
+   rounds 3 and 4; the two failed `wal-recovery-ordering` trials both failed `test_scenario_30`, which a round 3 gnosh
+   trial failed too; of the `gcode-to-text` failures one misread the font and one hit the task's own 900 s limit,
+   as one plain pi trial did.
+2. **The provider got flakier between rounds.** Replies that ended in an error or in reasoning alone, which pi retries:
+   4 (plain r3), 6 (gnosh r3), 39 (plain r4), 39 (gnosh r4), 59 (gnosh r5). Both arms see about six times as many in
+   round 4 as in round 3.
+3. **Two real faults of the todo line, both on `vpp-loss-divergence`.**
+   - *Runaway nesting.* One trial got 18 to 54 levels deep (the deepest in round 3 was 3). Its todo line said
+     "split what is left into pieces" with `mem.Todo(...)`, which most likely drove it. It made 99 pushes and 45 pops,
+     14 "nothing slid" notices, and 58 compaction attempts, of which 18 pi summaries failed with "generation hit the token
+     cap" and 2 with a provider 400; then the context overflow recovery failed and the run died after 2261 messages at $2.25. (A plain pi trial
+     of round 3 also had seven of those failed summaries, so the cap is pi's problem too.)
+   - *An early stop.* One trial got the todo line 46% into the window after two minutes of reading large diffs, answered it with
+     reasoning alone (no call, no text), and pi ended the run on it with no work done.
+4. The todo line fired late in the short tasks (35-93% of the way through, after the first todo was popped), asking for a
+   new todo when the work was about done. Outside `vpp` the nudged trials passed 5 of 14 and the others 1 of 4: too few to
+   say anything either way.
+5. Not the cause: digest keeps (1 failed), send-backs (1 against 2 in round 3), timeouts (4, against 3 for plain pi).
+
+### Round 5 (gnosh arm only, PR #15)
+
+PR #15 (`0ad69bb`, on `main`) made four changes (spec §10.8): the todo line asks for one shallow todo and no longer says to
+split, and is said only to a session that never stood in a todo; a depth limit of 4 todos (`max_depth`); one re-ask after a
+reply of reasoning alone; and pi's summary written with reasoning off (falling back to pi's own).
+
+**The extension passed 6/21, the lowest of the five arms.** That is no recovery from round 4 (Fisher on all 21: r5 against
+r4 p=1.0), and lower than round 3 (p=0.21). Over the five short tasks the extension passed 10 of 30 in rounds 4 and 5 (6 + 4) and
+plain pi 20 of 30 in rounds 3 and 4 (8 + 12), p=0.02. That comparison was picked after the results were seen, the arms ran in
+different windows, and round 3 alone was a tie on those tasks (8 against 8), so it is a signal to test and not a finding.
+Nothing here shows the extension ahead of plain pi on pass rate, and rounds 4 and 5 lean the other way.
+
+Did PR #15's changes show up in the logs?
+
+| change | in the logs? | what the logs show |
+|---|---|---|
+| shallower todo line, said only to a session that never stood in a todo | **yes** | 7 lines in 21 trials, against 19 in round 4; 6 followed. The deepest path fell from 54 to 8, in one `vpp` trial; every other trial stayed at 2 or less |
+| depth limit of 4 | **no: it was off** | 0 calls refused, and one trial stood 8 deep. `PI_GNOSH_MAXDEPTH` unset parsed to `NaN`, so the extension never sent `max_depth`; its test set the variable. This branch fixes the default (4) with a test that runs with the variable unset. Round 5 says nothing about the limit |
+| re-ask after a reply of reasoning alone | **no occasion** | 0 bare replies in 21 trials, so 0 re-asks. The early stop of round 4 did not recur, but nothing shows the re-ask would have caught it |
+| pi's summary without reasoning | **no occasion** | pi wrote no summary in round 5 (its 51 compactions were all cancelled by the extension because a slide was enough), so the new summary call and its fallback never ran in a trial. The 21 failed summaries of round 4 did not recur because there were none to fail |
+
+So only the new wording of the line was tested. With it `vpp-loss-divergence` went 2/3 (1/3 in round 4, 3/3 in round 3), the
+other tasks did not improve, and `wal-recovery-ordering` and `dna-insert` went 0/3 each, including trials that were
+never given a todo line or a digest (the three `wal` trials: no lines, no slides), which points at the provider window or at
+something in the build before PR #14, not at the line. Two trials ended in minutes by the model's own choice and not
+by an interruption: `dna-insert__7ypV` (4 min, Tm gap 6.5 °C) and `wal-recovery-ordering__NTfu` (7 min, two hidden tests failed).
+
+| trial | result | wall | cost | slides | digests | todo lines | deepest path | error replies |
+|---|---|---|---|---|---|---|---|---|
+| dna-assembly__EBAZ | fail (agent timeout) | 120m | $0.14 | 0 | 0 | 0 | 2 | 3 |
+| dna-assembly__PZQT | fail | 112m | $0.21 | 0 | 0 | 0 | 2 | 3 |
+| dna-assembly__QFfu | fail | 80m | $0.18 | 1 | 0 | 0 | 2 | 2 |
+| dna-insert__7ypV | fail | 4m | $0.07 | 0 | 0 | 1 | 1 | 0 |
+| dna-insert__L7NG | fail | 181m | $0.23 | 0 | 0 | 0 | 2 | 5 |
+| dna-insert__uxd4 | fail | 66m | $0.10 | 0 | 0 | 0 | 2 | 2 |
+| gcode-to-text__3ayS | fail (agent timeout) | 58m | $0.09 | 0 | 0 | 0 | 2 | 0 |
+| gcode-to-text__NH9w | pass | 108m | $0.18 | 0 | 0 | 1 | 2 | 2 |
+| gcode-to-text__dWSC | fail (agent timeout) | 147m | $0.12 | 0 | 0 | 0 | 2 | 3 |
+| intrastat-meldung__6JRf | fail | 175m | $0.44 | 1 | 1 | 0 | 2 | 5 |
+| intrastat-meldung__UEMD | fail | 115m | $0.26 | 1 | 0 | 1 | 2 | 1 |
+| intrastat-meldung__f8Vb | fail | 772m | $0.71 | 4 | 0 | 0 | 2 | 10 |
+| mteb-leaderboard__U4oq | pass | 229m | $0.22 | 2 | 1 | 1 | 2 | 2 |
+| mteb-leaderboard__avCw | pass | 297m | $0.23 | 1 | 1 | 0 | 2 | 1 |
+| mteb-leaderboard__hbhk | pass | 130m | $0.18 | 0 | 0 | 0 | 2 | 2 |
+| vpp-loss-divergence__PQAT | pass | 295m | $0.63 | 10 | 1 | 1 | 2 | 4 |
+| vpp-loss-divergence__TNdG | pass | 124m | $0.35 | 6 | 0 | 1 | 2 | 2 |
+| vpp-loss-divergence__bJJS | fail | 887m | $1.65 | 25 | 3 | 1 | 8 | 3 |
+| wal-recovery-ordering__5VpB | fail | 716m | $0.21 | 0 | 0 | 0 | 2 | 5 |
+| wal-recovery-ordering__NTfu | fail | 7m | $0.14 | 0 | 0 | 0 | 2 | 0 |
+| wal-recovery-ordering__zXHv | fail | 125m | $0.19 | 0 | 0 | 0 | 2 | 4 |
+
+### Box resets
+
+The machine the runs ran on was replaced nine times: on Nov 28 at 08:48, 10:26, 12:10, 13:58, 15:45, 17:13, 18:53 and 20:37
+and on Nov 29 at 07:53 (Europe/Amsterdam time). A replacement kills the trials in flight, which were then run again from the
+start with the same settings and the same frozen extension; finished trials were kept. Concretely:
+
+- the two plain pi `vpp-loss-divergence` trials of round 4 that were mid-run at the Nov 28 08:48 reset restarted from scratch;
+- several round 5 trials restarted from scratch the same way, and the walls above (up to 887 minutes) probably include the
+  time the box was down, so the walls are not a measure of speed and no time comparison is made between the arms.
+
+A restart changes nothing about the finished trial but its start, so the pass counts are not affected. The proxy ledger,
+though, also counts the work that was lost: plain pi round 4 costs $10.81 on the ledger against $7.34 at list price, gnosh round 4 $7.13
+against $6.85, round 5 $6.74 against $6.52.
+
+### What this shows and does not show
+
+- The mem stack's slide works as a replacement for pi's summary: the gnosh arm wrote no pi summary in rounds 4 and 5 (57 in
+  round 3, and 67 to 86 for plain pi), sliding 83 and 51 times instead.
+- It has not bought a better pass rate on these seven tasks: 11, 7 and 6 of 21 for the extension in rounds 3, 4 and 5, against 9
+  and 13 of 21 for plain pi in rounds 3 and 4. Three attempts per task and a provider that changed between rounds make the
+  intervals wide, but the direction of rounds 4 and 5 is not in the extension's favour.
+- No round shows a cost advantage: round 5's list-price cost ($6.52) is about plain pi's in round 4 ($7.34), and the
+  gnosh arm's walls cannot be compared after the resets.
+- Open: whether the todo line and the automatic keep hurt the short tasks (round 5 had few lines and few keeps and still did
+  worse on `wal` and `dna-insert`); whether the depth limit, now on by default, changes `vpp-loss-divergence`; and
+  whether a re-run of plain pi and the extension on the same day shrinks the gap, which is the experiment to do before
+  drawing anything from rounds 4 and 5.
+
+### Spend
+
+The proxy ledger stands at $95.57 against the cap of $108.65 (round 4: plain pi $10.81, gnosh $7.13; round 5: $6.74).
+The OpenRouter key shows $38.88 of $50 used.
