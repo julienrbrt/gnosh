@@ -159,7 +159,7 @@ func TestBridgeReviewAndJudge(t *testing.T) {
 	if !end.OK || end.Action != "continue" || end.Driver != "mem-goal" || !strings.Contains(end.Send, "nothing shows the release was published") {
 		t.Fatalf("end with a top todo the judge finds not met: %+v (asked %v)", end, asked)
 	}
-	if judged.System == "" || judged.MaxTokens != 300 || judged.Temperature == nil || *judged.Temperature != 0 || !strings.Contains(judged.Prompt, "ship the release") {
+	if judged.System == "" || judged.MaxTokens != judgeTokens || judged.Temperature == nil || *judged.Temperature != 0 || !strings.Contains(judged.Prompt, "ship the release") {
 		t.Errorf("the judge's request: %+v", judged)
 	}
 	// Judged once: the same close is not judged again.
