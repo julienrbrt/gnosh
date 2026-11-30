@@ -555,7 +555,7 @@ func (s *Server) earlyTodoLine(session string, entries []transcript.Entry, point
 // earlyTodo is the todo line for a small window, said before the context
 // fills: the room is small, so the work goes in a todo from the start.
 func earlyTodo(point int) string {
-	return fmt.Sprintf("Your context is small: it is summarized at about %d tokens, and you are working in no todo, so once it fills a summary written over all of it is the only way to make room. Put the work in a todo now, before you go on: enter one for the task with `mem.Todo(\"title\").Push()`, keep what you find with `mem.Think(\"…\")` as you go, and pop it with its result when done. Keep todos shallow: pop one before you open the next. The work of a todo you pop leaves your context with no summary, and its result stays.", point)
+	return fmt.Sprintf("Your context is small: it is summarized at about %d tokens, and you are working in no todo, so once it fills a summary written over all of it is the only way to make room. Put the work in a todo now, before you go on: enter one for the task by calling the gnovm_run tool with name \"mem\" and code `mem.Todo(\"title\").Push()` (mem is a Gno machine, not a shell command, and Gno is Go, not Python), keep what you find with `mem.Think(\"…\")` as you go, and pop it with its result when done. Keep todos shallow: pop one before you open the next. The work of a todo you pop leaves your context with no summary, and its result stays.", point)
 }
 
 func rootNudge(pct int) string {

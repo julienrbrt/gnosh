@@ -26,6 +26,9 @@ func TestSmallWindowTodoLineWithThePrompt(t *testing.T) {
 		if !says(reps[1], smallLine) || !strings.Contains(strings.Join(reps[1].Parts, ""), "13107 tokens") {
 			t.Errorf("lean=%s: the first prompt at a small point must carry the todo line: %q", lean, reps[1].Parts)
 		}
+		if !says(reps[1], `gnovm_run tool with name "mem"`) {
+			t.Errorf("lean=%s: the small-window line names the call that enters a todo: %q", lean, reps[1].Parts)
+		}
 		if says(reps[2], smallLine) || says(reps[3], smallLine) || says(reps[3], "working in no todo") {
 			t.Errorf("lean=%s: the line is said once a session: %q / %q", lean, reps[2].Parts, reps[3].Parts)
 		}

@@ -487,7 +487,8 @@ should have been in a todo, and nothing can slide. So, when `point` is at most
   reserve). With a small `point`, and a session that never stood in a todo,
   `parts` ends with the small-window todo line: the context is small, it is
   summarized at about `point` tokens, and the work goes in a todo now
-  (`mem.Todo(…).Push()`), kept shallow, with what is found kept as it goes and
+  (`mem.Todo(…).Push()`, named as a `gnovm_run` call with name `mem`, since a
+  small model may otherwise send it to its shell), kept shallow, with what is found kept as it goes and
   the todo popped with its result. It is said under `lean` too.
 - A host that sends no `point` with the prompt gets the same line at its first
   `step` with `nudge: true` and a small `point`, whatever `used` is.
