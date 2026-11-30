@@ -328,7 +328,8 @@ func usesMem(m core.Message) bool {
 }
 
 // recordVerb finds the mem calls that keep something: a thought, a fact,
-// a rule, a todo, a result (a pop or a close), a reopened todo.
+// a rule, a todo, a result (a pop or a close), a reopened todo. It is matched
+// against the code without its comments (withoutComments).
 var recordVerb = regexp.MustCompile(`(?:\bmem|\))\s*\.\s*(?:Think|Fact|Rule|Todo|Later|Pop|Done|Drop|Reopen|Ask)\s*\(`)
 
 // recordsMem reports whether a call kept something in mem, for the
@@ -340,10 +341,65 @@ func recordsMem(call, result core.Block) bool {
 		return false
 	}
 	code, ok := memCode(call.Input)
-	if !ok || !recordVerb.MatchString(code) {
+	if !ok || !recordVerb.MatchString(withoutComments(code)) {
 		return false
 	}
 	return !result.IsError && !failedLine(result.Content)
+}
+
+// withoutComments is Gno code with its comments left out: // to the end of
+// the line and /* to */, but not inside a string, a raw string or a rune, so
+// a // in a URL keeps what follows it. Gno is Go's syntax here.
+func withoutComments(code string) string {
+	var b strings.Builder
+	b.Grow(len(code))
+	runes := []rune(code)
+	for i := 0; i < len(runes); i++ {
+		r := runes[i]
+		switch r {
+		case '"', '`', '\'':
+			// The literal as it is, escapes included.
+			b.WriteRune(r)
+			for i++; i < len(runes); i++ {
+				b.WriteRune(runes[i])
+				if runes[i] == '\\' && r != '`' && i+1 < len(runes) {
+					i++
+					b.WriteRune(runes[i])
+				} else if runes[i] == r {
+					break
+				}
+			}
+		case '/':
+			if i+1 < len(runes) && runes[i+1] == '/' {
+				for i < len(runes) && runes[i] != '\n' {
+					i++
+				}
+				if i < len(runes) {
+					b.WriteRune('\n')
+				}
+				continue
+			}
+			if i+1 < len(runes) && runes[i+1] == '*' {
+				end := -1
+				for j := i + 2; j+1 < len(runes); j++ {
+					if runes[j] == '*' && runes[j+1] == '/' {
+						end = j
+						break
+					}
+				}
+				if end < 0 {
+					return b.String()
+				}
+				i = end + 1
+				b.WriteRune(' ')
+				continue
+			}
+			b.WriteRune(r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 // count is the join's bookkeeping on what the loop stores: the calls on

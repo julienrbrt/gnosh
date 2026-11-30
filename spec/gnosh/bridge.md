@@ -431,7 +431,11 @@ asks; neither changes what a slide is or what gnosh's own loop does.
   long path read as one), it is written again with the value after a word that
   names a secret and the end of any run of 20 or more characters cut short, and
   says so. If mem refuses that too, or has no todo to put it on, nothing slides
-  and the host summarizes as before. Work is never dropped that is kept nowhere.
+  and the host summarizes as before. A slide over several frames plans one cut
+  per frame and keeps a digest for each in turn; when mem refuses a later one,
+  nothing slides and `notice` says that the digest of the cuts before it stays
+  in mem, since it cannot be taken back. Work is never dropped that is kept
+  nowhere.
 
 The slide limit (§10.4) is unchanged and holds with `autokeep`: a todo that
 has slid `maxFrameSlides` times is left to the host's summary. A todo is also

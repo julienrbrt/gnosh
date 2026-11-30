@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -152,6 +153,72 @@ func TestRoomAutokeepKeepsTheSlideLimit(t *testing.T) {
 	if r := reps[1]; r.Freed != 0 || !strings.Contains(r.Notice, "without being popped") {
 		t.Errorf("want the slide limit to hold, got freed=%d notice=%q", r.Freed, r.Notice)
 	}
+}
+
+// §10.7: a slide over two frames plans two cuts. When mem takes the first
+// digest and refuses the second, nothing slides; the digest that was taken is
+// still in mem, so the refusal must say so.
+func TestRoomAutokeepPartialKeepIsSaid(t *testing.T) {
+	// A frame "g" entered inside frame "f", with unrecorded work in each.
+	entries := `[` +
+		`{"type":"user","uuid":"u1","sessionId":"S","message":{"role":"user","content":[{"type":"text","text":"go"}]}},` +
+		`{"type":"assistant","uuid":"a1","sessionId":"S","stop":"tool_use","message":{"role":"assistant","content":[{"type":"tool_use","id":"c1","name":"gnovm_run","input":{"name":"mem","code":"mem.Todo(\"t\").Push()"}}]}},` +
+		`{"type":"user","uuid":"r1","sessionId":"S","source":"tool_results","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"c1","content":[{"type":"text","text":"in f"}]}]}},` +
+		`{"type":"frame","uuid":"fr1","sessionId":"S","op":"push","frame":"f","label":"do f","toolUseId":"c1"},` +
+		work("f", []string{"2", "3"}) +
+		`{"type":"assistant","uuid":"a4","sessionId":"S","stop":"tool_use","message":{"role":"assistant","content":[{"type":"tool_use","id":"c4","name":"gnovm_run","input":{"name":"mem","code":"mem.Todo(\"u\").Push()"}}]}},` +
+		`{"type":"user","uuid":"r4","sessionId":"S","source":"tool_results","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"c4","content":[{"type":"text","text":"in g"}]}]}},` +
+		`{"type":"frame","uuid":"fr2","sessionId":"S","op":"push","frame":"g","label":"do g","toolUseId":"c4"},` +
+		work("g", []string{"5", "6", "7"}) +
+		`{"type":"assistant","uuid":"a9","sessionId":"S","stop":"tool_use","message":{"role":"assistant","content":[{"type":"text","text":"the latest reply, kept"},{"type":"tool_use","id":"c9","name":"Bash","input":{"command":"ls"}}]}}` +
+		`]`
+	big := `{"op":"room","session":"S","need":100000,"covered":true,"autokeep":true,"entries":` + entries + `}`
+
+	s, ft := newTest(t)
+	s.opts.RecordsMem = func(call, _ core.Block) bool { return strings.Contains(string(call.Input), "mem.Think") }
+	keeps := 0
+	s.opts.KeepCall = func(text string) (string, json.RawMessage) {
+		keeps++
+		in, _ := json.Marshal(map[string]any{"text": text, "fail": keeps > 1})
+		return "t", in
+	}
+	reps, err := serve(t, s, hello, big)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := reps[1]
+	if r.Freed != 0 || len(r.NewSlides) != 0 || len(r.Parts) != 0 {
+		t.Errorf("nothing may slide, got freed=%d slides=%d parts=%q", r.Freed, len(r.NewSlides), r.Parts)
+	}
+	if kept := keptCalls(ft.calls); kept != 1 {
+		t.Errorf("the first digest alone is kept, got %d keeps that ran: %+v", kept, ft.calls)
+	}
+	if !strings.Contains(r.Notice, "no record of") || !strings.Contains(r.Notice, "a digest of 1 other cut(s) had been kept in mem") {
+		t.Errorf("the refusal must say a digest stayed in mem: %q", r.Notice)
+	}
+}
+
+// keptCalls counts the keeps mem took: the fake tool fails those whose input
+// says so.
+func keptCalls(calls []core.ToolCall) int {
+	n := 0
+	for _, c := range calls {
+		if !strings.Contains(string(c.Input), `"fail":true`) {
+			n++
+		}
+	}
+	return n
+}
+
+// work is rounds of Bash calls in frame f, unrecorded in mem, with results
+// long enough to be worth sliding. The calls are numbered from the given ids.
+func work(f string, ids []string) string {
+	var b strings.Builder
+	for _, n := range ids {
+		fmt.Fprintf(&b, `{"type":"assistant","uuid":"a%s","sessionId":"S","stop":"tool_use","message":{"role":"assistant","content":[{"type":"text","text":"working in %s"},{"type":"tool_use","id":"c%s","name":"Bash","input":{"command":"grep -rn needle /app/src"}}]}},`, n, f, n)
+		fmt.Fprintf(&b, `{"type":"user","uuid":"r%s","sessionId":"S","source":"tool_results","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"c%s","content":[{"type":"text","text":"needle = 42\n%s"}]}]}},`, n, n, strings.Repeat("x", 800))
+	}
+	return b.String()
 }
 
 // §10.7: the digest is bounded however much the work was.

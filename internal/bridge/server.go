@@ -100,10 +100,11 @@ type session struct {
 	used     int
 	pushedAt map[string]int
 	// large holds the push calls of the frames the large-step line was
-	// said of, and remindedAt the number of entries when the mem reminder
-	// was last given.
-	large      map[string]bool
-	remindedAt int
+	// said of, and remindedAfter the uuid of the last entry the host had
+	// sent when the mem reminder was last given: the replies counted for
+	// it are those after that entry, in whatever the host sends next.
+	large         map[string]bool
+	remindedAfter string
 	// slidAt holds, for each frame a covered room slid, the uuid of the
 	// last entry the host had sent then: work after it is what the next
 	// slide of the frame would take. soon holds the frames the slide-soon

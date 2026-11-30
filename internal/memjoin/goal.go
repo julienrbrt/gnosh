@@ -438,12 +438,14 @@ func (j *join) judgeClosed(ctx context.Context, client *gnovm.Client, except str
 		if err == nil {
 			// Only a verdict counts as judged: a check that could not run
 			// is made again as the next turn ends, not taken for done (the
-			// side-request review of 2026-11-19).
+			// side-request review of 2026-11-19). A todo the judge did check
+			// earns back the send-back an unchecked close uses (below).
 			j.mu.Lock()
 			if j.review.judged == nil {
 				j.review.judged = map[string]int64{}
 			}
 			j.review.judged[g.Name] = g.Seq
+			delete(j.review.unchecked, g.Name)
 			j.mu.Unlock()
 		}
 		switch {

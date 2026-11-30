@@ -444,6 +444,20 @@ func TestRecordsMem(t *testing.T) {
 		`mem.Fact("cmd/test", "go test")`:    true,
 		`mem.Todo("a", "b").Push()`:          true,
 		"mem.Show()\nmem.Done(\"a\", \"x\")": true,
+		// A verb in a comment keeps nothing.
+		`// mem.Pop("done")`:                false,
+		`/* mem.Pop("done") */`:             false,
+		`mem.Show() // mem.Pop("done")`:     false,
+		`mem.Show(); /* mem.Pop("done") */`: false,
+		// A block comment with more than ASCII before the verb, closed or not.
+		`/* mémoire ✓ */ mem.Pop("r")`:    true,
+		`/* never closed */ mem.Pop("r")`: true,
+		`mem.Pop("r") /* never closed`:    true,
+		// A // inside a string is not a comment, before or after the verb.
+		`mem.Think("see https://x")`:               true,
+		`u := "https://x"; mem.Pop("r")`:           true,
+		`mem.Fact("u", "https://x"); mem.Pop("r")`: true,
+		`c := '"'; mem.Pop("r")`:                   true,
 	} {
 		if got := recordsMem(call(code), ok); got != want {
 			t.Errorf("recordsMem(%q) = %v, want %v", code, got, want)

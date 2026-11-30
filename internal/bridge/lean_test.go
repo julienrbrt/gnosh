@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gnosh-ai/gnosh/internal/core"
 	"github.com/gnosh-ai/gnosh/internal/prompt"
 )
 
@@ -77,6 +78,46 @@ func TestLeanStepDropsLargeAndReminder(t *testing.T) {
 	}
 	if len(lean.Parts) != 0 {
 		t.Errorf("lean step should carry no large-step line or reminder, got %q", lean.Parts)
+	}
+}
+
+// The mem reminder counts replies since the entry it was last given after. A
+// host that summarizes sends a shorter conversation that no longer holds that
+// entry; the count must then start over, not wait for the conversation to grow
+// past the old length.
+func TestStepReminderCountsAFreshConversation(t *testing.T) {
+	// rounds is a user prompt and n replies with no call on mem, each with
+	// its tool result, so every reply counts toward the reminder.
+	rounds := func(prefix string, n int) string {
+		es := []string{`{"type":"user","uuid":"` + prefix + `u","sessionId":"S","message":{"role":"user","content":[{"type":"text","text":"go"}]}}`}
+		for i := 0; i < n; i++ {
+			id := prefix + itoa(i)
+			es = append(es,
+				`{"type":"assistant","uuid":"a`+id+`","sessionId":"S","stop":"tool_use","message":{"role":"assistant","content":[{"type":"tool_use","id":"c`+id+`","name":"Bash","input":{"command":"ls"}}]}}`,
+				`{"type":"user","uuid":"r`+id+`","sessionId":"S","source":"tool_results","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"c`+id+`","content":[{"type":"text","text":"ok"}]}]}}`)
+		}
+		return "[" + strings.Join(es, ",") + "]"
+	}
+	step := func(entries string) string {
+		return `{"op":"step","session":"S","used":1000,"point":96000,"entries":` + entries + `}`
+	}
+	s := withTexts(t)
+	s.opts.UsesMem = func(core.Message) bool { return false }
+	reps, err := serve(t, s, hello, step(rounds("a", 12)), step(rounds("b", 12)), step(rounds("c", 3)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reminded := func(i int) bool {
+		return strings.Contains(strings.Join(reps[i].Parts, "\n"), "You have not used mem for a while")
+	}
+	if !reminded(1) {
+		t.Errorf("twelve replies with no mem call earn the reminder: %+v", reps[1])
+	}
+	if !reminded(2) {
+		t.Errorf("a fresh conversation of twelve replies earns it again, whatever was counted before: %q", reps[2].Parts)
+	}
+	if reminded(3) {
+		t.Errorf("three replies after the reminder do not: %q", reps[3].Parts)
 	}
 }
 
