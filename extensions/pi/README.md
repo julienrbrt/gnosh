@@ -125,7 +125,8 @@ both:
   pi's own summary with reasoning off, so it is not cut off at the output limit;
   if that fails, pi writes it as it would have.
 
-See `spec/gnosh/bridge.md` §10.7, §10.8 and §10.9.
+See `spec/gnosh/bridge.md` §10.7 to §10.9, and §12 for the re-ask and the
+summary, which are the extension's own.
 
 ## Use
 
