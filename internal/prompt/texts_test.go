@@ -159,8 +159,11 @@ var budgets = map[string]int{
 	// user's word: the side-request review of 2026-11-19. The judge also
 	// grew by the line that the agent's own last words saying the work
 	// is unfinished mean the goal does not hold.)
-	textCloseReview:    820,
-	textGoalJudge:      580,
+	textCloseReview: 820,
+	textGoalJudge:   580,
+	// (Sent with every look, on the side requests' own slot, where a
+	// server that keeps it reads it once.)
+	textPaceCheck:      360,
 	textCloseRequest:   190, // with the counts of what a long todo leaves out
 	textGoalRequest:    80,
 	textNamer:          110,

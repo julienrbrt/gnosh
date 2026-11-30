@@ -62,6 +62,14 @@ type Model struct {
 	// Extra is merged into every request to this model, main and side.
 	Extra map[string]any
 
+	// SideExtra is merged, after Extra, into the side requests asked of
+	// this model that are not about the conversation (SideRequest.Session):
+	// a place of their own on the model server, such as {"id_slot": 1} for
+	// llama.cpp, so that a short side question never takes the session's
+	// place in the server's cache. With it set, a side request may be
+	// asked beside the session's own (SideRequest.Beside).
+	SideExtra map[string]any
+
 	// ResendsThinking says the provider sends the thinking of earlier
 	// replies back to the model, so that the loop counts it when it
 	// estimates how long a request is.
@@ -646,8 +654,10 @@ type RequestInfo struct {
 	// Turn is the turn's id and Round counts its requests from one.
 	Turn  string
 	Round int
-	// Used and Point are the size of the conversation at the last count
-	// and the point at which room is made, both in tokens.
+	// Used is the size of the conversation as the request would send it,
+	// measured as the request is about to be made, so that what a pop or a
+	// slide took out since the last request counts; Point is the point at
+	// which room is made. Both are in tokens.
 	Used  int
 	Point int
 }

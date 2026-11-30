@@ -268,6 +268,95 @@ Studio again, inside tmux:
 Set: the box stands on the bottom rows from the first frame, whatever is
 above it (`spec/DECISIONS.md` item 390).
 
+26 November 2026, over ssh to the Mac Studio, of an answer he copied from the
+screen with a blank row between "...flatter a bad" and "lemma, though, ...":
+
+> ssh studio green text has newlines where it shouldn't
+
+and "yes" to taking the blank row out.
+
+Set: a paragraph's open row stands right under its rows already in the
+scrollback, with no blank row between them, while the model finishes it or
+writes a call after it (`spec/DECISIONS.md` item 391). Claude's part: the
+blank rows that keep the box on the bottom rows go below the open row too, so
+that a paragraph on a screen not yet full stays in one piece as well.
+
+The same day, over ssh on the Mac Studio, after a long conversation there
+had kept him waiting minutes for each answer:
+
+> but /clear doesn't work when it's thinking on a previous prompt... i have to wait. i don't want to
+
+Set: /clear typed while a turn runs stops the turn and opens the new
+session as soon as the turn has stopped (`spec/DECISIONS.md` item 392).
+Claude's part: stopping the turn first rather than clearing under it,
+putting what he had queued back in the box, and letting a side question
+that waits go, as /exit does.
+
+Later that day, of the line saying "running cat > /tmp/bucket/main.go
+<<'EOF' · 2m 05s · Esc stops":
+
+> why is it stuck seemingly
+
+It was not: the `cat` had ended at once, and the time went to the `go run
+main.go | tail -15` after it, which the line did not name. Asked whether
+the line should name what runs:
+
+> do it
+
+Set: while a command runs, the line names the programs its shell runs just
+now, as in "running go run main.go, tail -15" (`spec/DECISIONS.md` item
+394). Claude's part: finding them among the processes of the command's
+session by the shell's own arguments, naming them with commas rather than
+guessing at pipes, and waiting two seconds, then naming a program once it
+has been seen twice.
+
+Later still:
+
+> allow gnosh to restart itself, like when i say 'restart yourself', or when it thinks it needs to, but keep a root PID so gnosh can still be killed externally
+
+Set: a Restart tool the model calls, which starts gnosh again in the
+session by exec, in place of itself, so that the process id stays
+(`spec/DECISIONS.md` item 396). Claude's part: going on with the task by
+itself afterwards, as a moved session does; refusing a second restart
+until he has said something; never asking first, as EnterWorktree does
+not; and the test at a real terminal that the id stays and that a SIGTERM
+to it still ends gnosh.
+
+Meanwhile, of the colours of the working line in a thought:
+
+> when gnosh is thinking i see the multi colored spinner (whereas awhen running bash and waiting it is white), but the color scheme isn't what i want when multi colored... remember the old gnosh color scheme? I think it was green, yellow but mostly purple and something...
+
+Set: a deep thought's drops are mostly purple, with the mint, a pink and
+the gold between, the earlier gnosh's colours (`spec/DECISIONS.md` item
+397). Claude's part: finding the earlier palette in its notes (Crush's
+purple and hot pink, with green and gold hints), four purples in seven,
+and a second purple that stays purple in 256 colours.
+
+That evening, of the line naming a script sent over ssh, which had pushed
+the time off the screen:
+
+> is it stuck now?
+
+Set: a command's words are cut to leave the time room, and a script given
+as one argument is named by its first line (`spec/DECISIONS.md` item
+398). Claude's part: seeing that the line had lost its time, and cutting
+only the tool calls' own words, which can be any length, not gnosh's own.
+
+Later that night, of the work itself:
+
+> when a task/prompt/todo takes too long, every minute there should be a little frame that pops up, "is this time efficient?" (better wording needed); and this system should extrapolate to emergencies too, so by default 1 minute, but some things will require every 10 seconds... can it handle even every second? etc. the idea is, should look briefly to see if it's the time efficient way to do something. of course you can't dwell on that either so i guess it should be its own lane? and when running bash scripts or whatever i guess, if it doesn't complete in 3 seconds is it worth thinking "is this working?" kinda thing.
+
+Set: the pace check (`spec/DECISIONS.md` item 400): a look beside the
+work, a minute into a turn and then whenever the last look says, from a
+second to ten minutes; a command silent for three seconds is looked at at
+once; "on pace" shows for a moment, a faster way or work found stuck is
+shown and told to the model, and a stuck command goes to the background.
+Claude's part: the wording ("pace", "on pace", "faster", "stuck"); each
+look setting the time of the next, which is how the check rises to an
+emergency; the side requests' own slot on the model server
+(sideExtraBody), without which no look is taken, so that the conversation
+keeps its place in the server's cache.
+
 ## Standing rules of his that shaped the build
 
 - "in terms of naming conventions and such i want it to be more like claude

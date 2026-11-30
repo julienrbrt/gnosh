@@ -71,6 +71,11 @@ type live struct {
 	// suggest the suggestion being made (suggest.go).
 	suggestOn atomic.Bool
 	suggest   suggester
+	// away is the work the session does on its own while the person is
+	// away (away.go).
+	away awayState
+	// pace is what the pace check knows of the turn it watches (pace.go).
+	pace paceState
 	// respondShell is the respondToBashCommands option as it stands: the
 	// model answers a command the person ran behind "!" (shellline.go).
 	respondShell atomic.Bool
@@ -308,6 +313,10 @@ type live struct {
 	// ExitWorktree), is what the front end is told when the turn has
 	// ended: the session closes for gnosh to start again (RestartEvent).
 	restartWhy atomic.Pointer[string]
+	// restartedByModel says this gnosh was started again at the model's
+	// Restart call and the person has sent nothing since: the tool is
+	// refused until they do, so that a model cannot restart for ever.
+	restartedByModel atomic.Bool
 	// crons is the session's scheduled prompts (crontool.go), and self its
 	// self-paced /loop, under loopMu (cronloop.go).
 	crons  cronBook
@@ -647,6 +656,10 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 	if err != nil {
 		return l, fmt.Errorf("the session could not be put together: %w", err)
 	}
+	if l.interactive {
+		// The pace check looks at the clock beside the session (pace.go).
+		l.background(l.paceLoop)
+	}
 	if l.asAgent != nil && l.inv.Effort == "" {
 		l.agentEffort(l.agent, *l.asAgent)
 	}
@@ -687,6 +700,7 @@ func (p *program) openSession(ctx context.Context, st *startup, front Frontend, 
 	l.whatsNew()
 	l.movedHere()
 	l.treeMoved()
+	l.restartedAtCall()
 	return l, nil
 }
 
@@ -1410,6 +1424,7 @@ func (l *live) deliver(ev any) {
 		l.front.Event(ev)
 	}
 	l.evMu.Unlock()
+	l.paceObserve(ev)
 	if _, ok := ev.(*agent.TurnEndEvent); ok {
 		// A tool moved the session: with its turn over, the front end
 		// closes it, and the program starts again where it moved.
@@ -1505,6 +1520,7 @@ func (l *live) info() SessionInfo {
 		ShowPast:         l.showPast,
 		NotifChannel:     l.notifChannel(),
 		AskTimeout:       time.Duration(l.askIdle.Load()),
+		AwayAfter:        l.awayAfter(),
 		Resume:           "gnosh -r " + l.ts.ID(),
 	}
 	for _, it := range l.cfg.Options.VimInsertModeRemaps {
@@ -1617,11 +1633,23 @@ func (c *controls) Submit(p agent.Prompt) (string, error) {
 	l := c.cur()
 	if !p.Hidden {
 		// The rules a skill brought with it hold until the person's next
-		// prompt, which this is.
+		// prompt, which this is; and the Restart tool may start gnosh
+		// again once more.
 		l.dropSkillGrants()
 		l.nameAfter(p.Text)
+		l.restartedByModel.Store(false)
 	}
-	return l.agent.Submit(p)
+	if p.Hidden || !l.awayYield(l.agent) {
+		return l.agent.Submit(p)
+	}
+	// The person is back while the session works on its own: the turn
+	// stops, as Ctrl+X Ctrl+S stops one, so that their prompt starts the
+	// next one at once.
+	id, err := l.agent.Submit(p)
+	if err == nil {
+		l.agent.Interrupt()
+	}
+	return id, err
 }
 
 // Interrupt stops the turn that is running, and the command of the
@@ -1634,6 +1662,7 @@ func (c *controls) Interrupt() {
 	if stop != nil {
 		stop()
 	}
+	l.awayStopped()
 	l.agent.Interrupt()
 }
 

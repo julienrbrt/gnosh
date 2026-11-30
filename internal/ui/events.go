@@ -87,7 +87,22 @@ func (s *session) handle(ev any) {
 	case *agent.TurnStartEvent:
 		s.busy = true
 		s.setPhase(phStarting)
+		if s.clearWaits() {
+			// A turn that started after the one /clear stopped, such as
+			// one a prompt of gnosh's own began, is stopped too: /clear
+			// does not wait for it either (clearNow).
+			s.stopping = true
+			s.c.Interrupt()
+		}
 	case *agent.PromptEvent:
+		// A turn the session starts on its own while the person is away says
+		// so on its working line until a prompt of theirs goes out.
+		switch {
+		case ev.Prompt.Hidden && ev.Prompt.Source == "away":
+			s.awayTurn = true
+		case !ev.Prompt.Hidden:
+			s.awayTurn = false
+		}
 		s.prompt(ev)
 	case *agent.RequestEvent:
 		s.request(ev)
@@ -132,6 +147,11 @@ func (s *session) handle(ev any) {
 	case *agent.ToolProgressEvent:
 		if c := s.call(ev.CallID); c != nil {
 			c.tail.add(ev.Text)
+		}
+	case *agent.ToolRunningEvent:
+		if c := s.call(ev.CallID); c != nil {
+			c.now = ev.Text
+			s.dirty = true
 		}
 	case *agent.ToolEndEvent:
 		s.toolEnd(ev)
@@ -213,6 +233,15 @@ func (s *session) handle(ev any) {
 	case *app.DeliverablesEvent:
 		s.deliv = ev.List
 		s.dirty = true
+	case *app.PaceEvent:
+		// What a pace check found: "on pace" for a moment under the
+		// status line; a faster way, or work found stuck, as a line of
+		// the conversation.
+		if ev.Pace == "ok" {
+			s.flash(oneLine(ev.Line()))
+		} else {
+			s.notice(agent.LevelInfo, ev.Line())
+		}
 	case *app.SuggestionEvent:
 		// The person's likely next prompt (promptSuggestionEnabled): shown
 		// in the box while it is empty and nothing runs.

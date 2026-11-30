@@ -13,7 +13,8 @@ import (
 
 // The live region, from its first row to its last:
 //
-//	(a blank row)                      between the scrollback and what follows
+//	(a blank row)                      between the scrollback and what follows,
+//	                                   but for the answer's own next rows
 //	the part of the answer that may still change, or the end of the
 //	  model's reasoning while that is folded
 //	each call being written or run: its heading, and its last output
@@ -32,6 +33,22 @@ import (
 // should be above the prompt not below it"). The renderer keeps the
 // region on the bottom rows of the screen from the first frame (Jae,
 // 2026-11-22: "the text field is not fixed on bottom of screen").
+//
+// What is still being written, down to the calls in flight, goes on with
+// the conversation: it stands right under the committed rows, and the
+// blank rows that keep the region on the bottom of the screen go under
+// it, above the row that says what gnosh is doing (the renderer's
+// SetJoined). So the rows a folded thought gives up as it ends make no
+// hole between an answer and the call after it (Jae, 2026-11-26: "too
+// many blank spaces", of five blank rows there while the call ran). The
+// rows of the answer that may still change go on with its rows in the
+// scrollback when those are the last thing committed: the last row of a
+// paragraph stays open until the paragraph or the reply ends, which takes
+// as long as the model takes to write a call after it. They stand right
+// under the committed rows then, with no blank row between them: a
+// paragraph is never seen in two pieces (Jae, 2026-11-26: "green text has
+// newlines where it shouldn't", of "...flatter a bad", a blank row, and
+// "lemma, though, ...").
 //
 // It is kept small: everything above the row that says what gnosh is
 // doing is cut from its top when the region would grow past its bound,
@@ -57,8 +74,9 @@ func liveBound(rows int) int {
 
 // compose lays the live region out for the terminal's width, and says
 // where the cursor is: on row row of lines at cell col, or row -1 when it
-// is hidden.
-func (s *session) compose() (lines []string, row, col int) {
+// is hidden. joined is how many of the first lines go on with the rows
+// committed last (the renderer's SetJoined).
+func (s *session) compose() (lines []string, row, col, joined int) {
 	w, bound := s.cols, liveBound(s.rows)
 	now := s.now()
 
@@ -153,17 +171,35 @@ func (s *session) compose() (lines []string, row, col int) {
 
 	// What is still being written, in what room is left: its last rows
 	// when it has more. A blank row goes above it when there is one to
-	// spare, and another below it when there are two.
+	// spare, unless it begins with the answer's own next rows, and
+	// another below it when there are two.
 	var stream []string
+	cut := false
 	if room > 0 {
-		stream = s.streamLines(w)
+		stream, joined = s.streamLines(w)
 		if len(stream) > room {
 			stream = stream[len(stream)-room:]
+			// Its first rows are cut: what is left no longer goes
+			// on from the committed rows.
+			joined, cut = 0, true
 		}
 	}
 	spare := room - len(stream)
-	gapAbove := spare >= 1 && s.last != blkNone
+	gapAbove := spare >= 1 && s.last != blkNone && joined == 0
 	gapBelow := len(stream) > 0 && (spare >= 2 || spare == 1 && !gapAbove)
+	// All that is still being written goes on from the conversation: it
+	// stands right under the committed rows, with the blank row above it
+	// when there is one, and the blank rows that keep the region on the
+	// bottom rows of the screen go under it, above what gnosh is doing.
+	// Above it they made a hole between an answer and the call after it,
+	// where a folded thought's rows had been, for as long as the call ran
+	// (Jae, 26 November 2026: "too many blank spaces").
+	if len(stream) > 0 && !cut {
+		joined = len(stream)
+		if gapAbove {
+			joined++
+		}
+	}
 
 	lines = make([]string, 0, bound)
 	if gapAbove {
@@ -195,6 +231,9 @@ func (s *session) compose() (lines []string, row, col int) {
 			over = min(over, row)
 			row -= over
 		}
+		if over > 0 {
+			joined = 0
+		}
 		lines = lines[over:]
 		if len(lines) > bound {
 			lines = lines[:bound]
@@ -206,7 +245,7 @@ func (s *session) compose() (lines []string, row, col int) {
 	for i, l := range lines {
 		lines[i] = fit(s.m, l, w)
 	}
-	return lines, row, col
+	return lines, row, col, joined
 }
 
 // lock gives the keys to whoever has them: the prompt box is locked while
@@ -255,9 +294,10 @@ func failHintFor(kind string) string {
 
 // streamLines is what is still being written: the answer's lines that may
 // change, the end of the reasoning while it is folded, and the calls in
-// flight.
-func (s *session) streamLines(width int) []string {
-	var out []string
+// flight. joined is how many of its first rows go on with the answer's
+// rows committed last: the open rows of a paragraph whose first rows are
+// in the scrollback, which must stand right under them.
+func (s *session) streamLines(width int) (out []string, joined int) {
 	if s.focus && s.fold.calls > 0 {
 		// (Above what is being written, where the scrollback will have it.)
 		out = append(out, fit(s.m, s.foldLine(true), width))
@@ -293,6 +333,11 @@ func (s *session) streamLines(width int) []string {
 		if !rp.begun && len(live) > 0 && len(out) > 0 {
 			out = append(out, "")
 		}
+		if len(out) == 0 && rp.begun && s.last == blkAnswer {
+			// Its next lines are committed under those, with no
+			// blank line (answer).
+			joined = len(live)
+		}
 		out = append(out, live...)
 	}
 	if len(s.calls) > 0 && len(out) > 0 {
@@ -307,7 +352,7 @@ func (s *session) streamLines(width int) []string {
 	for _, c := range shown {
 		out = append(out, s.liveRows(c)...)
 	}
-	return out
+	return out, joined
 }
 
 // thinkLive is how many rows of reasoning show in the live region while
@@ -483,6 +528,10 @@ func (s *session) hintLines(width int, now time.Time) []string {
 	return rows
 }
 
+// minActivity is the fewest cells of the tool calls' words that the
+// activity line cuts them to, to leave room for how long they have run.
+const minActivity = 12
+
 // activityLine is the one line that says what gnosh is doing or waiting
 // for, with how long that has lasted. It is empty when the session is
 // idle; the status line then says so.
@@ -496,6 +545,10 @@ func (s *session) activityLine(width int, now time.Time) string {
 	// what says it in full and brief in fewer words, for a terminal too
 	// narrow for the first.
 	what, brief, extra := "", "", ""
+	// cuttable says what is the tool calls' own words, a command line
+	// say, which may be as long as anything: they are cut to leave the
+	// time room (below). gnosh's own words, made to fit, are not.
+	cuttable := false
 	since := s.since
 	model := firstNonEmpty(oneLine(s.model), "the model")
 	switch {
@@ -555,7 +608,7 @@ func (s *session) activityLine(width int, now time.Time) string {
 				brief = "writing a " + oneLine(s.calls[n-1].name) + " call"
 			}
 		case phTools:
-			what = s.running()
+			what, cuttable = s.running(), true
 		case phRetry:
 			what, brief = "waiting to try "+model+" again", "waiting to try again"
 			tail := ""
@@ -585,9 +638,24 @@ func (s *session) activityLine(width int, now time.Time) string {
 	if brief != "" && s.m.Width(what) > room {
 		what = brief
 	}
+	took := ""
+	if d := now.Sub(since); !since.IsZero() && d >= time.Second {
+		took = span(d)
+	}
+	// How long the tool calls have run shows however long their words
+	// are: a line whose time cannot be seen looks stuck (Jae, 26 November
+	// 2026, "is it stuck now?", of a command line that took the whole
+	// width). Words too long to leave the time room are cut, unless that
+	// would leave too little of them to read.
+	if keep := s.m.Width(th.Sep) + s.m.Width(took); cuttable && took != "" && s.m.Width(what)+keep > room && room-keep >= minActivity {
+		what = s.m.Truncate(what, room-keep, "…")
+	}
 	parts := []string{what}
-	if took := now.Sub(since); !since.IsZero() && took >= time.Second {
-		parts = append(parts, span(took))
+	if took != "" {
+		parts = append(parts, took)
+	}
+	if s.awayTurn {
+		parts = append(parts, "on its own while you are away")
 	}
 	if extra != "" {
 		parts = append(parts, extra)
@@ -646,7 +714,10 @@ func (s *session) running() string {
 		c := started[0]
 		h := s.headOf(c.name, c.input, &c.action)
 		if h.shell {
-			return "running " + firstNonEmpty(h.arg, "a command")
+			// What the command's shell runs just now, once the tool has
+			// said: the command's first line may be a file it wrote at
+			// once, the time going to the line after it.
+			return "running " + firstNonEmpty(oneLine(c.now), h.arg, "a command")
 		}
 		// (The name as the call's heading gives it: an MCP tool's as
 		// Claude Code names it.)

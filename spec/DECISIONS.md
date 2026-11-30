@@ -5969,3 +5969,255 @@ or kept with the reason said (27).
     rows away with the region, so the shell's prompt comes right under the
     conversation when gnosh ends; a terminal that answers no questions
     keeps the old behaviour.
+
+391. **A paragraph is never seen in two pieces.** Jae, 26 November 2026,
+    over ssh to the Mac Studio, of an answer he copied from the screen
+    with a blank row between "...flatter a bad" and "lemma, though,
+    ...": "green text has newlines where it shouldn't", and "yes" to
+    taking the blank row out. An answer's rows are committed as the
+    Markdown renderer declares them final, and the last row of a
+    paragraph stays open until the paragraph or the reply ends, which
+    takes as long as the model takes to write a call after it. The open
+    row stood in the live region under the region's first blank row (the
+    one between blocks), and on a screen not yet full under the blank
+    rows that keep the region on the bottom rows too (item 390), so the
+    paragraph was seen in two pieces, and a copy of the screen took the
+    blank rows with it. Now, when what is still being written begins
+    with the answer's own next rows, and its earlier rows are the last
+    thing committed, no blank row goes above them, and the renderer keeps
+    them right under the committed lines, above the blank rows that keep
+    the region down (term.Renderer.SetJoined). When they are committed in
+    their turn, nothing on the screen moves. The line end at each row of
+    a copied paragraph stays: gnosh wraps prose itself, and the terminal
+    draws one line a row.
+
+392. **/clear does not wait for the turn.** Jae, 26 November 2026, over
+    ssh on the Mac Studio, where a long conversation took minutes to
+    answer: "but /clear doesn't work when it's thinking on a previous
+    prompt... i have to wait. i don't want to". Claude Code keeps a
+    command typed while a turn runs until the turn ends (`spec/cc`
+    interactive.md, 2.8), and gnosh kept /clear so too. Now /clear, and
+    /new and /reset with it, typed while a turn runs stops the turn, as
+    Esc does, and runs as soon as the turn's end is in. What the person
+    had queued comes back into the box first, so that none of it starts
+    another turn in the session being left, and none of it is lost. A
+    turn that starts before the session has gone idle, such as one a
+    prompt of gnosh's own begins, is stopped too. A side question that
+    waits (/btw, /recap) is let go, as for /exit. The session is not
+    cleared under a turn that is still stopping: that turn's last events
+    and the new session's reach the screen by different ways, in either
+    order. /resume still asks for Esc first.
+
+393. **The large-step line reads the conversation's size as the request
+    goes out, and the waiting line knows its own request.** Jae, 26
+    November 2026, in gnosh on the Mac Studio, after a turn waited nine
+    minutes for its first word: "why does it need to wait so long for a
+    response", then "fix the failure, i guess there's a bug". The session
+    had stood five days in one todo that was never popped; it grew to
+    about 226K tokens and slid twice, and after each slide the server read
+    the whole conversation again, at about 360 tokens a second. The line
+    that should have come before (frames.md §8.7) had been spent on 21
+    November, the one time it is given: the reminders were told the size
+    counted for the last request, which still held the 91K tokens a
+    sub-todo took out as it popped, so its parent, back on top, read as
+    having just taken them in and was told it was large. When its own
+    work made it large, a day later, nothing came. The reminders are now
+    told the size measured as the request goes out (§10's T − E), so a pop
+    or a slide made since the last request counts, and the line comes a
+    round sooner than it did, the last round's results counted. The nine
+    minutes were shown as "the server is also answering 1 other request":
+    llama.cpp's builds of late 2026 give a slot's n_prompt_tokens as the
+    count so far while it reads (what it has read and the batch in hand),
+    so no slot was about as long as the session's estimate until the
+    reading was nearly done. With a slot idle, so that the request waits
+    for none, the one busy slot that is still reading (its reply not
+    begun: next_token's n_decoded is 0) a prompt not yet past the
+    request's length is now taken for the request's: "reading the prompt:
+    75.9k of about 215k tokens", the total the estimate until the server's
+    count passes it. With every slot busy, or two such slots, nothing is
+    claimed.
+
+394. **The working line names what a command runs.** Jae, 26 November
+    2026, over ssh on the Mac Studio, of "running cat >
+    /tmp/bucket/main.go <<'EOF' · 2m 05s · Esc stops": "why is it stuck
+    seemingly", and "do it" to naming what runs. The command wrote a
+    file with a here-document and then ran `go run main.go | tail -15`:
+    the `cat` had ended at once, and the minutes went to the program,
+    while the line named only the command's first line, which is all a
+    call's heading takes. Now, once a command in the foreground has run
+    2 seconds, the shell tool looks each second at the processes of its
+    session and names the programs whose parent is one of the command's
+    shells: the shell gnosh started, the copies of it that a pipeline or
+    a subshell makes, and a sandbox that wraps it, all of which carry
+    the shell's arguments, among them the file for the command's last
+    directory, which nothing else names. Each program is named by its
+    command line as it would be typed, its name without its folder, cut
+    at 200 characters; several are named in the order they began, with
+    commas between them ("go run main.go, tail -15"), since the
+    processes do not say whether pipes join them. What a program started
+    is not named: `go run` is, the program it builds is not. A name is
+    said once it has been seen twice, so that a quick program does not
+    flash past, and it stays while the shell runs nothing of its own
+    for a moment. It goes to the person as a Progress of the stream
+    core.StreamRunning, which the agent passes on as a ToolRunningEvent;
+    the model is not shown it. The arguments come from kern.procargs2 on
+    macOS and /proc on Linux; elsewhere nothing is named. A command on
+    another machine is not looked at: here it is only ssh.
+
+395. **What is still being written stands under the conversation, and the
+    blank rows that keep the box down go under it.** Jae, 26 November
+    2026, with a copy of the Mac Studio's screen that had five blank rows
+    between an answer ("... seconds instead of minutes.") and the call
+    after it ("$ cat > /tmp/bucket/main.go <<'EOF'") while the call ran:
+    "too many blank spaces". The region gets shorter by itself (item 387):
+    a folded thought's heading and its last four rows go when it ends.
+    The renderer keeps the box on the bottom rows by putting blank rows
+    above the region (item 390), and only the answer's open rows stood
+    above them (item 391), so once the answer was committed the call's
+    heading stood under the blank rows, apart from the answer, until the
+    next committed lines filled them. Now all that is still being written,
+    the reasoning while it is folded, the answer's rows that may still
+    change and the calls in flight, with the blank row above it, goes on
+    with the conversation (term.Renderer.SetJoined), and the blank rows go
+    under it, above the line that says what gnosh is doing. The blank
+    space does not go away while the box is kept down: it is below what
+    is being written now, where the call's output and the next rows come.
+
+396. **The model restarts gnosh, in place of itself.** Jae, 26 November
+    2026: "allow gnosh to restart itself, like when i say 'restart
+    yourself', or when it thinks it needs to, but keep a root PID so gnosh
+    can still be killed externally". A Restart tool does what /restart
+    does: the call ends the turn, the session closes, and gnosh starts
+    again in it from the program file there is now, with the same flags
+    and --resume, a work tree carried as /restart carries it. The gnosh
+    that starts is told it was the model's call (GNOSH_RESTART_ASKED,
+    with the call's reason, taken from no settings file, as the other
+    handoff markers are), tells the model so, with the build it runs and
+    the one it took over from, and starts the turn that goes on with the
+    task, as a session EnterWorktree moved does. The process id stays:
+    gnosh starts again by exec, in place of itself, so the id a
+    terminal's pane, a supervisor or a kill from outside holds is gnosh's
+    still, nothing runs beside it, and what the session started is
+    stopped first, as the session closes. A test at a real terminal
+    checks it: a command before the restart and one after it see the same
+    parent, and a SIGTERM to the id gnosh was started with ends the gnosh
+    that started again. The tool is an attended session's, offered where
+    gnosh can start itself again, never to a sub-agent (its tools are
+    taken before the tool is added) or to a run. It never asks, as
+    EnterWorktree, which also starts gnosh again, does not. It is refused
+    while work runs in the background or the person has sent more that
+    waits, as a move is; and a gnosh the model restarted refuses another
+    restart until the person has sent something, so that a model cannot
+    restart for ever.
+
+397. **A deep thought falls mostly in purple.** Jae, 26 November 2026,
+    of the working line's colours in a thought: "the color scheme isn't
+    what i want when multi colored... remember the old gnosh color
+    scheme? I think it was green, yellow but mostly purple and
+    something". The earlier gnosh kept Crush's purple and hot pink as
+    its base, with green and gold only as hints, and its fades ran
+    green, blue, purple, pink and gold. The fall's drops took four
+    colours in turn, one each: the site's blue-green, the purple, the
+    hot pink and the gold. Now they take seven in turn, four of them
+    purple: Orchid (#BE58FF, the earlier gnosh's purple), the mint
+    (#00FFB2), Violet (#8B5CF6), Blush (#FF82D3, its pink), Orchid, the
+    gold (#FBD237) and Violet, each drop's tail fading into the next.
+    Violet is not the earlier fade's blue (#7680EE): in 256 colours,
+    which is how Jae mostly sees gnosh, that one is a cornflower blue
+    (69), and this one stays a purple (99); the seven are 135, 49, 99,
+    212, 135, 220 and 99 there. With sixteen colours they are the
+    terminal's magenta, green, bright blue, bright magenta and yellow.
+    The rest of the screen keeps its colours, the prompt mark's
+    blue-green among them.
+
+398. **A command's line keeps its time.** Jae, 26 November 2026, a
+    while after item 394 was installed: "is it stuck now?". It was not:
+    the command had run a few seconds, but the line named it as `ssh
+    workbench 'python3 - <<'\''PYEOF'\'' src = open(...`, a whole Python
+    script handed to ssh as one argument, quoted for a shell, which took
+    the whole width, and the time and "Esc stops" fell off the end. A
+    line with no time looks stuck. Now the tool calls' own words (what
+    a command runs, which may be as long as anything) are cut with "…"
+    to leave room for the time, unless that would leave fewer than 12
+    cells of them; gnosh's own words on the line, made to fit, are not
+    cut. And a program is named for a person to read, not for pasting:
+    an argument with a space in plain double quotes, and one of several
+    lines cut at its first line, "…" after it, as in `ssh workbench
+    "python3 - <<'PYEOF' …"`.
+
+399. **The session works on its own while the person is away.** Jae, 26
+    November 2026, of gnosh on the Mac Studio: "i want ssh studio to always
+    be doing something in the background after an idle like a minute...
+    such that it doesn't affect my UX in terms of responsiveness etc, so
+    that it extrapolates from my recent line of thinking, or does what else
+    is priority, in the background. i want to see that in the prompt or
+    sidebar too; in short, i don't want the studio to be idle for long".
+    The awayAfter option (seconds; 0, the default, is off; not from a
+    project's file, since a project must not set a session working
+    unattended) has the interface tell the session (Controls.Away) once
+    the session has sat idle, with nothing asked and no key pressed, for
+    that long, once for each time away; a key or a turn's end starts the
+    count again. The session then sends itself a hidden prompt of its own
+    (Source "away"): take the next step the recent work most likely calls
+    for, or the most pressing open todo in mem, as a todo of its own,
+    pushed and popped; only what stays on the machine and can be undone,
+    anything else left to the person as a mem ask; and AWAY_IDLE alone on
+    a line when nothing is worth doing. The turn runs in the conversation
+    itself and not beside it: the model has the whole line of thought, and a model server of one's
+    own keeps the conversation's cache. A conversation beside it would
+    take that place among the server's slots (the Studio's server keeps
+    the session on slot 0, with two of its four slots held by another
+    client), and the person's next prompt would wait while the server read
+    everything again, minutes at 200K tokens. The person's next prompt
+    stops the turn at once, as Ctrl+X Ctrl+S does, and goes out on that
+    cache; what was done is kept. AWAY_IDLE, a failed turn, or Esc rest
+    the work for ten of the option's waits; the person's next prompt ends
+    the rest. Plan mode, /loop and anything in hand or waiting keep it
+    from starting. The person sees a quiet line as such a turn starts
+    ("Working on its own while you are away: your next prompt stops it,
+    and what it did is kept.") and "on its own while you are away" on its
+    working line.
+
+400. **The pace check: a look beside the work at whether it is the
+    time-efficient way.** Jae, 26 November 2026: "when a task/prompt/todo
+    takes too long, every minute there should be a little frame that pops
+    up, 'is this time efficient?' (better wording needed); and this system
+    should extrapolate to emergencies too, so by default 1 minute, but
+    some things will require every 10 seconds... can it handle even every
+    second? ... should look briefly to see if it's the time efficient way
+    to do something. of course you can't dwell on that either so i guess
+    it should be its own lane? and when running bash scripts or whatever i
+    guess, if it doesn't complete in 3 seconds is it worth thinking 'is
+    this working?' kinda thing". The paceCheck option (seconds; 60, the
+    default; 0 is off; sessions a person attends) has a look taken beside
+    a turn once it has run that long. A short side request (pace-check,
+    pace-request) is shown the task, the mem todo in hand, the time so
+    far, the turn's newest thirty steps with when each began, how long it
+    took and how it ended, what the agent does now (a command and how long
+    it has printed nothing, or how long the model has been writing its
+    reply) and the turn's last five looks; it answers one line of JSON:
+    "ok", "faster" with the quicker way, or "stuck", and in how many
+    seconds to look again. That time, kept within a second and ten
+    minutes, is how the check rises to an emergency (5 to 15 seconds) or
+    settles into a long, steady job: each look says when the next comes. A
+    look takes as long as the model takes to answer, so "every second"
+    means one look after another. A Bash command that has printed nothing
+    for three seconds is looked at at once, once for each silence. "ok" is
+    shown for a moment under the status line ("pace 1:00 · on pace: …");
+    "faster" and "stuck" are kept in the conversation ("pace 3:05 · stuck:
+    …") and told to the model with its next request (pace-note): gnosh's
+    own look, to weigh for a moment and no more, so that the clock never
+    ends the work by itself (item 10's rule). A command found stuck goes to
+    the background, as Ctrl+B sends it, so that the model has the turn
+    back at once. The look is its own lane: SideRequest.Beside sends it
+    while the session's own request runs, and only where side requests
+    have a place of their own (agent.SidePlace): a provider's
+    sideExtraBody (new: merged into side requests only, such as
+    {"id_slot": 1} for llama.cpp), a small model on another server, or a
+    server that is not local. Elsewhere no look is taken, and a person who
+    set the option is told why, once: a side request beside the session's
+    on a local server would take the conversation's place in the server's
+    cache, minutes of reading it again at 200K tokens (item 399's
+    finding). sideExtraBody keeps every other side request (names,
+    reviews, suggestions) off the conversation's slot too; a side question
+    about the conversation (/btw) still goes where the conversation is.
