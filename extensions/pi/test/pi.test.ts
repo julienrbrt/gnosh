@@ -51,6 +51,7 @@ async function withSession(
   script: Script,
   judge: (purpose: "name" | "close-review" | "goal-judge") => string,
   body: (s: { prompt(text: string): Promise<void>; sent: string[][]; asked: string[] }) => Promise<void>,
+  window?: number,
 ) {
   const home = mkdtempSync(join(tmpdir(), "pi-gnosh-"));
   const oldEnv = { ...process.env };
@@ -98,7 +99,7 @@ async function withSession(
     cwd,
     agentDir,
     modelRuntime: runtime,
-    model: faux.getModel(),
+    model: window ? { ...faux.getModel(), contextWindow: window } : faux.getModel(),
     noTools: "builtin",
     resourceLoader: loader,
     sessionManager: SessionManager.inMemory(cwd),
@@ -234,5 +235,19 @@ test("the todo depth limit is 4 by default", { skip: !program && "GNOSH_BIN is n
     assert.equal(sent.length, 6);
     assert.ok(!sent[4].some((m) => m.includes("Not run: you are")), "four deep is allowed");
     assert.ok(sent[5].some((m) => m.includes("Not run: you are 4 todos deep")), sent[5].join("\n"));
+  });
+});
+
+test("at a small window the first prompt asks for a todo up front", { skip: !program && "GNOSH_BIN is not set" }, async () => {
+  const small = /Your context is small: it is summarized at about \d+ tokens/;
+  // 32K window less pi's default 16K reserve: a small point.
+  await withSession([fauxAssistantMessage(fauxText("done"))], () => ok, async ({ prompt, sent }) => {
+    await prompt("fix the port");
+    assert.ok(sent[0].some((m) => small.test(m)), sent[0].join("\n"));
+  }, 32768);
+  // The default window: no such line.
+  await withSession([fauxAssistantMessage(fauxText("done"))], () => ok, async ({ prompt, sent }) => {
+    await prompt("fix the port");
+    assert.ok(!sent[0].some((m) => small.test(m)), sent[0].join("\n"));
   });
 });

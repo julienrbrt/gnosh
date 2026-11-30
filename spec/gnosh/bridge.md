@@ -475,6 +475,25 @@ So:
 
 `max_depth` is a host option; gnosh's own agent loop does not use the bridge.
 
+### 10.9 The todo line at a small window
+
+At a small point a single tool result can carry the context from under 40% of
+the point to past it, so the todo line of §10.7 comes after the work that
+should have been in a todo, and nothing can slide. So, when `point` is at most
+32768 tokens:
+
+- `prompt` takes `point` too (the host's window less its reserve; before its
+  first request a host has no count, so it sends its model's window less the
+  reserve). With a small `point`, and a session that never stood in a todo,
+  `parts` ends with the small-window todo line: the context is small, it is
+  summarized at about `point` tokens, and the work goes in a todo now
+  (`mem.Todo(…).Push()`), kept shallow, with what is found kept as it goes and
+  the todo popped with its result. It is said under `lean` too.
+- A host that sends no `point` with the prompt gets the same line at its first
+  `step` with `nudge: true` and a small `point`, whatever `used` is.
+- The line is said once a session. The 40% and 75% lines of §10.7 still
+  follow, as before. At a larger `point` nothing changes.
+
 ## 11. A session's checks: the call, the turn's end, and side requests
 
 A gnosh session does not take its model's word that work is done

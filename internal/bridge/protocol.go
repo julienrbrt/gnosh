@@ -85,7 +85,7 @@ type Request struct {
 	Need      int      `json:"need,omitempty"`
 	EditTools []string `json:"edit_tools,omitempty"`
 
-	// step (Session and Entries too)
+	// step (Session and Entries too); Point also for prompt (§10.9)
 	Point int `json:"point,omitempty"`
 	Used  int `json:"used,omitempty"`
 

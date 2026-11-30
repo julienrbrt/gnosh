@@ -254,7 +254,12 @@ export default async function (pi: ExtensionAPI) {
       ctxNow = ctx;
       // A prompt starts a turn: gnosh's turn-end checks count from it.
       const text = event.messageType === "user" ? event.prompt : "";
-      const r = await (await ensure()).call({ op: "prompt", session: sessionOf(ctx), first: !prompted, text, entries: entriesOf(last, ctx).entries, lean: leanMode, keep: true });
+      // point lets gnosh ask for a todo up front when the window is small
+      // (bridge.md §10.9); before the first request pi has no usage yet, so
+      // it is the model's window less pi's reserve.
+      const window = ctx.getContextUsage()?.contextWindow || ctx.model?.contextWindow || 0;
+      const at = window > 0 ? window - reserveTokens(cwd) : 0;
+      const r = await (await ensure()).call({ op: "prompt", session: sessionOf(ctx), first: !prompted, text, entries: entriesOf(last, ctx).entries, lean: leanMode, keep: true, point: at > 0 ? at : undefined });
       prompted = true;
       const parts = (r.parts ?? []).filter((p) => p.trim());
       return {

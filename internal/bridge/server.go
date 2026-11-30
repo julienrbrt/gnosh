@@ -141,6 +141,8 @@ type session struct {
 	// rootLevel is how many todo lines (§10.7) were said since the context
 	// last stood low: the session stands in no todo and its context fills.
 	rootLevel int
+	// early says the small-window todo line (§10.9) was said.
+	early bool
 	// autoKept counts the digests the bridge kept in mem for the session.
 	autoKept int
 }
