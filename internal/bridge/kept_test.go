@@ -116,7 +116,7 @@ func TestKeptFactsShownAtRootAfterPop(t *testing.T) {
 	if again := strings.Join(reps[7].Parts, "\n"); !strings.Contains(again, "(still to confirm)") {
 		t.Errorf("step after a later pop should show the list again:\n%s", again)
 	}
-	if reps[8].Parts != nil && len(reps[8].Parts) != 0 {
+	if len(reps[8].Parts) != 0 {
 		t.Errorf("no pop since: nothing to say, got %q", reps[8].Parts)
 	}
 	if ss.task == "" {

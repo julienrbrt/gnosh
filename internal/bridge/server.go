@@ -148,7 +148,7 @@ type session struct {
 // maxFrameSlides is how many times one frame may slide before the bridge
 // stops sliding it and leaves room-making to the host's compaction. A frame
 // that has slid this many times without being popped is not making progress
-// a slide can help (one round-2 run slid a single frame 44 times).
+// a slide can help.
 const maxFrameSlides = 6
 
 // New makes a Server.

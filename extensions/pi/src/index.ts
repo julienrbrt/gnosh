@@ -26,10 +26,9 @@
 //
 // mem and its frames are gnosh's, built on gnosh: https://gnosh.ai
 
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { appendFileSync } from "node:fs";
 import { compact, type ExtensionAPI, type ExtensionContext, type SessionBeforeCompactEvent } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { Bridge, BridgeCallError } from "./bridge.ts";
@@ -83,28 +82,14 @@ export default async function (pi: ExtensionAPI) {
   // of nudges. gnosh's own agent loop is unaffected: it does not use the
   // bridge, so native gnosh behaviour is unchanged either way.
   const leanMode = process.env.PI_GNOSH_LEAN !== "0";
-  // Kept facts: the task's requirements stay visible after a pop (spec §10.6).
-  const keepMode = process.env.PI_GNOSH_KEEP !== "0";
-  // Fewer summaries (spec §10.7): the todo line, once the context fills with
-  // no todo open, since only a todo's work can slide; and the bridge's own
-  // digest in mem of work the model kept none of, so that the slide goes on
-  // instead of pi's summary. PI_GNOSH_NUDGE=0 and PI_GNOSH_AUTOKEEP=0 turn
-  // them off.
-  const nudgeMode = process.env.PI_GNOSH_NUDGE !== "0";
+  // The bridge's own digest in mem of work the model kept none of, so that
+  // the slide goes on instead of pi's summary (spec §10.7).
+  // PI_GNOSH_AUTOKEEP=0 turns it off.
   const autokeepMode = process.env.PI_GNOSH_AUTOKEEP !== "0";
   // Todo depth (spec §10.8): a call that would put the session more todos
   // deep than this is not run. PI_GNOSH_MAXDEPTH=0 sets no limit.
   const maxDepthEnv = process.env.PI_GNOSH_MAXDEPTH;
   const maxDepth = maxDepthEnv === undefined || maxDepthEnv.trim() === "" || !Number.isFinite(Number(maxDepthEnv)) ? 4 : Math.max(0, Math.floor(Number(maxDepthEnv)));
-  // Re-ask once (spec §10.8): a reply of reasoning alone, with no call and no
-  // answer, would end pi's run; the model is asked to go on instead.
-  // PI_GNOSH_REASK=0 turns it off.
-  const reaskMode = process.env.PI_GNOSH_REASK !== "0";
-  // pi's own summary, when it must be written, without reasoning (spec
-  // §10.8): with reasoning on, a model can spend the whole output on it and
-  // the summary comes back cut off, and fails. PI_GNOSH_SUMMARY=0 leaves
-  // pi's summary as pi makes it.
-  const summaryMode = process.env.PI_GNOSH_SUMMARY !== "0";
   const cwd = process.cwd();
   let bridge: Bridge | undefined;
   let starting: Promise<Bridge> | undefined;
@@ -141,8 +126,8 @@ export default async function (pi: ExtensionAPI) {
 
   /**
    * side answers a side request of gnosh's checks with pi's model, as a
-   * gnosh session answers it with its small model (the benchmark ran gnosh
-   * with the same model for both): the request's own system prompt and
+   * gnosh session answers it with its small model: the request's own system
+   * prompt and
    * prompt alone, its temperature, token limit and time, and the least
    * reasoning the model takes (gnosh asks its lowest thinking: a judge
    * given 300 tokens that spends them reasoning answers nothing, and a
@@ -269,7 +254,7 @@ export default async function (pi: ExtensionAPI) {
       ctxNow = ctx;
       // A prompt starts a turn: gnosh's turn-end checks count from it.
       const text = event.messageType === "user" ? event.prompt : "";
-      const r = await (await ensure()).call({ op: "prompt", session: sessionOf(ctx), first: !prompted, text, entries: entriesOf(last, ctx).entries, lean: leanMode, keep: keepMode });
+      const r = await (await ensure()).call({ op: "prompt", session: sessionOf(ctx), first: !prompted, text, entries: entriesOf(last, ctx).entries, lean: leanMode, keep: true });
       prompted = true;
       const parts = (r.parts ?? []).filter((p) => p.trim());
       return {
@@ -306,8 +291,9 @@ export default async function (pi: ExtensionAPI) {
    * failed ends the run, as a stopped or failed turn ends in gnosh.
    */
   async function end(reply: PiMessage, ctx: ExtensionContext) {
-    if (reaskMode && reply.stopReason === "stop" && bareReply(reply) && !reasked) {
-      // Reasoning with no call and no answer is not a finished turn.
+    if (reply.stopReason === "stop" && bareReply(reply) && !reasked) {
+      // Reasoning with no call and no answer is not a finished turn: it would
+      // end pi's run, so the model is asked once to go on (spec §10.8).
       reasked = true;
       stats.reasks++;
       log("the reply was reasoning alone, with no call and no answer: the model is asked to go on");
@@ -370,7 +356,9 @@ export default async function (pi: ExtensionAPI) {
   }
 
   /**
-   * summarize writes pi's summary with pi's own routine, with no reasoning.
+   * summarize writes pi's summary with pi's own routine, with no reasoning:
+   * with reasoning on, a model can spend the whole output on it and the
+   * summary comes back cut off, and fails.
    * When it cannot (no model, no credentials, the request fails), pi writes
    * it as it would have.
    */
@@ -411,7 +399,7 @@ export default async function (pi: ExtensionAPI) {
     }
     stats.compactions++;
     log(`pi compacts (${event.reason}) at ~${before} tokens: the slides freed ${freedSinceReply}, not enough`);
-    return summaryMode ? await summarize(event, ctx) : undefined;
+    return await summarize(event, ctx);
   });
 
   // Between two rounds: the slide when over pi's point (before pi's own
@@ -435,7 +423,7 @@ export default async function (pi: ExtensionAPI) {
     if (has("step")) {
       const msgs = [...last];
       if (!msgs.includes(event.message as unknown as PiMessage)) msgs.push(event.message as unknown as PiMessage, ...(event.toolResults as unknown as PiMessage[]));
-      const r = await (await ensure()).call({ op: "step", session: sessionOf(ctx), entries: entriesOf(msgs, ctx).entries, used: p.used, point: p.point, covered: true, lean: leanMode, nudge: nudgeMode });
+      const r = await (await ensure()).call({ op: "step", session: sessionOf(ctx), entries: entriesOf(msgs, ctx).entries, used: p.used, point: p.point, covered: true, lean: leanMode, nudge: true });
       notes.push(...(r.parts ?? []));
     }
     if (!notes.length) return undefined;
