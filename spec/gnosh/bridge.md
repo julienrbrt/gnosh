@@ -320,9 +320,8 @@ are listed in `ops`; protocol 1 is unchanged.
 
 A gnosh session slides "since mem holds the plan, the results and the
 thoughts" (`frames.md` §8.1), and tells its model so. A model that kept
-nothing in mem while it worked loses that work to a slide, with no summary:
-in the first pi benchmark one run slid twelve times inside one todo with no
-thought or result kept. A host may ask, with `covered: true` on `room` and
+nothing in mem while it worked loses that work to a slide, with no summary.
+A host may ask, with `covered: true` on `room` and
 `step`, that the bridge slide only what mem covers:
 
 - `room` makes the cut only when a call that kept something in mem (a
@@ -348,11 +347,8 @@ thought or result kept. A host may ask, with `covered: true` on `room` and
   before relying on a closed todo's summary in the final answer. These two
   lines are correctness guards: they are given under `lean` too.
 
-`maxFrameSlides` is 6. In the round-2 transcripts (r2-gnosh, 16 trials), nine
-frames slid: the five that were popped afterwards slid at most twice, the
-frames of the trials that passed once, and the four that never popped slid
-1, 3, 5 and 41 times. 6 lies above every frame that went on to succeed and far
-below the runaway; the sample is small, so the number is a guard, not a fit.
+`maxFrameSlides` is 6: above what a frame that is going to be popped needs,
+and far below a frame that slides on and never pops. It is a guard, not a fit.
 
 Without `covered`, both answer as a gnosh session does.
 
@@ -376,10 +372,9 @@ loop does not use the bridge, so its behaviour is the same either way.
 ### 10.6 Kept facts: what a pop must not lock away
 
 A pop leaves its result and nothing else, so a wrong or unchecked conclusion
-in it is never looked at again. In the round-2 `dna-assembly` trial, the model
-could not fetch NEB's page for BsaI-HF v2, the pops that followed called the
-design validated, and the task's own line asking it to check NEB's
-requirements was gone with the frame. A host may ask, with `keep: true` and the
+in it is never looked at again: a check the model could not run can be called
+done by the pops that follow, and the task's own line asking for that check is
+gone with the frame. A host may ask, with `keep: true` and the
 task as `text` on `prompt`, for the bridge to hold it:
 
 - The session's first push gets one more line with its result: a pop's result
@@ -408,19 +403,12 @@ option; gnosh's own agent loop does not use the bridge.
 ### 10.7 Fewer summaries: the todo line and the automatic keep
 
 A host that slides only what mem covers (§10.4) still summarizes where a slide
-cannot go. In the third pi benchmark (r3-gnosh, 21 trials, 57 summaries) the
-causes, counted from the session logs, were:
-
-| cause | summaries |
-|---|---|
-| the session stood in no todo (never pushed one, before its first, or after its last was closed), so there was nothing to slide | 44 (77%) |
-| `room` refused: the start of a todo held work mem had no record of | 2 |
-| `room` refused: the todo had slid `maxFrameSlides` times | 3 |
-| after such a refusal, the todo's own push was behind the summary, so nothing of it could slide | 8 |
-| a slide freed less than it was asked | 0 |
-
-Where a slide happened it always freed enough. Two things are added for a host
-that asks; neither changes what a slide is or what gnosh's own loop does.
+cannot go. Most such summaries come while the session stands in no todo (it
+never pushed one, or its last was closed), so there is nothing to slide; the
+rest come after `room` refused, for work mem had no record of or a todo that
+had slid `maxFrameSlides` times, after which the todo's push is behind the
+summary and nothing of it can slide. Two things are added for a host that
+asks; neither changes what a slide is or what gnosh's own loop does.
 
 - `step` with `nudge: true` adds the todo line when the session stands in no
   todo and `used` reaches 40% of `point`, and again at 75%. It tells the model
@@ -429,10 +417,7 @@ that asks; neither changes what a slide is or what gnosh's own loop does.
   keep what it finds, and pop each with its result: the work of a popped todo
   leaves the context with no summary. The line is said once per level, and
   again after `used` fell below 25% of `point` (a summary or a pop). It is
-  pressure-gated, so it is given under `lean` too, and not inside a todo. In
-  r3-gnosh the model kept something in mem within three replies of a
-  slide-soon line 38 times in 49, so a line of this kind is followed most of
-  the time.
+  pressure-gated, so it is given under `lean` too, and not inside a todo.
 - `room` with `covered: true` and `autokeep: true` keeps a digest itself, in
   place of refusing, when a cut would take work mem has no record of. The
   digest is made with no model call from the entries the cut removes: what the
@@ -459,18 +444,11 @@ anything itself: `gnosh bridge` sets it; without it `autokeep` is ignored and
 
 ### 10.8 The todo line, kept in bounds: depth, once, and a reply of reasoning alone
 
-The fourth pi benchmark (r4-gnosh, 21 trials) ran the todo line of §10.7 and
-showed three faults, all on the long tasks.
-
-- One run stood in a path of about 18 todos (the earlier rounds' deepest was
-  2). The line said to "split what is left into pieces" and take them with
-  `mem.Next()`; the model kept entering todos inside todos, the start of the
-  deep path could not be slid or summarized, 18 of the host's summaries failed
-  and the context overflowed.
-- In another run the line came after two minutes of large reads, the model
-  answered it with reasoning alone (no call, no text), and the host ended the run.
-- The line also came late in short tasks, after the model had used and popped
-  a todo, asking for another when the work was nearly done.
+A todo line that says to split the work can lead a model to enter todos inside
+todos until the start of the deep path can be neither slid nor summarized and
+the context overflows. A line can also be answered with reasoning alone (no
+call, no text), which ends the host's run, or come late, after the model has
+used and popped a todo, asking for another when the work is nearly done.
 
 So:
 
@@ -492,9 +470,8 @@ So:
   the model to go on, and does not ask again until the model has answered with
   a call or text. This is the host's; the bridge is not involved.
 - A host whose own summary can be written with no reasoning writes it so: with
-  reasoning on, the summary was cut off at the output limit and failed (18
-  times in one run, and 7 in one plain-pi run), which leaves the run with no
-  room.
+  reasoning on, the summary can be cut off at the output limit and fail, which
+  leaves the run with no room.
 
 `max_depth` is a host option; gnosh's own agent loop does not use the bridge.
 

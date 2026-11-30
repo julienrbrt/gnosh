@@ -27,7 +27,7 @@ end), and nothing else of gnosh.
 | `before_agent_start` | adds gnosh's `<memory>` part after pi's system prompt (same bytes every time, so the provider's cache holds) and the mem line after the prompt |
 | `context` | sends gnosh's view of the conversation: popped work and slid rounds are gone; pi's own message objects are reused, so the cached prefix stays byte for byte |
 | `turn_end` | when over pi's compaction point, asks gnosh to slide, only what mem holds a record of (a thought, a result, a fact kept during or after that work; bridge.md §10.4), so that work the model kept nowhere is summarized by pi rather than dropped; near the point, gnosh tells the model to keep what it found before it slides; adds gnosh's notes (the slide line, and, unless lean, "this todo is large" and the mem reminder) as durable hidden messages |
-| `context`, after a cut | the replies sent after the first message the view left out go without their usage: pi sizes the answer it asks for from the last reply's usage, and a reply from before a pop or slide reports the larger context of then, so pi would cap the answer at a token or two (one round-1 run ended that way with 29K of a 64K window in use) |
+| `context`, after a cut | the replies sent after the first message the view left out go without their usage: pi sizes the answer it asks for from the last reply's usage, and a reply from before a pop or slide reports the larger context of then, so pi would cap the answer at a token or two |
 | the record | the session keeps, for the record only and never sent to the model, each side request with its usage (`gnosh-side`), each slide refused as uncovered (`gnosh-uncovered`) and each turn-end verdict (`gnosh-end`) |
 | `session_before_compact` | cancels pi's summary when slides brought the conversation under pi's point; otherwise lets pi summarize, as a gnosh session does with no frame to cut |
 | `turn_end`, no tool call | asks gnosh's turn-end checks (`end`): a turn that would end in a todo whose close was refused is sent back once, and every top-level todo closed as done in the turn, and not already approved by the close review, is judged; one found not met is opened again in mem and the model is sent back with gnosh's words. Every tenth send-back in a row asks the model first whether there is a genuine reason to stop |
@@ -49,9 +49,7 @@ work included, and one found not met is opened again and the model sent back
 Through `gnosh bridge` these are gnosh's own code: each host session gets the
 join a gnosh session gets (`internal/memjoin/bridgehost.go`), reading the
 conversation the extension sends, and the model requests it makes are
-answered by pi's model on the same pipe (bridge.md §11). In the benchmark
-gnosh ran with the same model as its small model, so pi's model is the one
-it would have asked. The repetition guard and the empty-reply nudge of
+answered by pi's model on the same pipe (bridge.md §11). The repetition guard and the empty-reply nudge of
 gnosh's loop are not brought over: they are the loop's, not mem's, and pi
 has neither for either arm.
 
@@ -95,19 +93,19 @@ at the root after a pop, together with anything a closed todo said it left
 unchecked. The first push also tells the model that its pop result must carry
 those details. The list is capped at about 1.6 KB and shown once per pop.
 
-Set `PI_GNOSH_KEEP=0` to turn it off. See `spec/gnosh/bridge.md` §10.6.
+See `spec/gnosh/bridge.md` §10.6.
 
 ## Fewer summaries
 
-pi still summarizes where gnosh cannot slide. In round 3, 44 of 57 summaries came
-while the model stood in no todo (nothing to slide), and 5 more when a slide was
-refused (work mem had no record of, or a todo that kept sliding). Two options,
-both on by default, address these:
+pi still summarizes where gnosh cannot slide: most often when the model stands
+in no todo, so there is nothing to slide, and sometimes when a slide is refused
+(work mem has no record of, or a todo that keeps sliding). The extension narrows
+both:
 
-- **Todo line (`PI_GNOSH_NUDGE=0` turns it off).** With no todo open and the
-  context at 40% of pi's point, and again at 75%, the model is told that a summary
-  is the only way left to make room, and to put the work in todos. A popped todo's
-  work leaves the context with no summary.
+- **Todo line.** With no todo open and the context at 40% of pi's point, and
+  again at 75%, a session that never used a todo is told that a summary is the
+  only way left to make room, and to put the work in one shallow todo. A popped
+  todo's work leaves the context with no summary.
 - **Automatic keep (`PI_GNOSH_AUTOKEEP=0` turns it off).** Where the model kept
   nothing in mem, the bridge writes a digest of the work that would slide (what
   the model said, each call, the head of each result) to mem as a thought, with no
@@ -116,21 +114,14 @@ both on by default, address these:
   values shortened; if it refuses that, pi summarizes as before, so nothing is
   dropped that is kept nowhere. The slide limit (six slides of one todo without a
   pop) still applies.
-
-Round 4 showed three faults of the todo line on the long tasks (a path of 18
-nested todos, a run ended by a reply of reasoning alone, a line that came late
-in short tasks). Four more options, on by default, bound it:
-
-- **One shallow todo, said once, to a session that never used one.** The line no
-  longer says to split the work or to use `mem.Next()`, and it is not said after a
-  todo was pushed or popped.
-- **Depth limit (`PI_GNOSH_MAXDEPTH=4`; `0` sets none).** A call that would put the
-  session more todos deep than that is not run; the model is told to pop first.
-- **Re-ask (`PI_GNOSH_REASK=0` turns it off).** A reply of reasoning alone, with
-  no call and no text, is asked once to go on instead of ending pi's run.
-- **Summary without reasoning (`PI_GNOSH_SUMMARY=0` turns it off).** When pi must
-  summarize, the extension writes pi's own summary with reasoning off, so it is not
-  cut off at the output limit; if that fails, pi writes it as it would have.
+- **Depth limit (`PI_GNOSH_MAXDEPTH`, 4 by default; `0` sets none).** A call that
+  would put the session more todos deep than that is not run; the model is told
+  to pop first.
+- **Re-ask.** A reply of reasoning alone, with no call and no text, is asked once
+  to go on instead of ending pi's run.
+- **Summary without reasoning.** When pi must summarize, the extension writes
+  pi's own summary with reasoning off, so it is not cut off at the output limit;
+  if that fails, pi writes it as it would have.
 
 See `spec/gnosh/bridge.md` §10.7 and §10.8.
 
@@ -171,11 +162,12 @@ mapping, and the prefix staying byte-stable across a pop).
     npm run check
     GNOSH_BIN=/path/to/gnosh npm test   # the pi tests need a real gnosh
 
-## Benchmark
+## Compare with plain pi
 
-See [BENCHMARK.md](BENCHMARK.md): pi with and without this extension on the
-same FrontierHarness tasks, same model, same window, same settings, and how
-to rerun it.
+`bench/` runs pi with and without this extension on FrontierHarness tasks
+through Harbor and Docker: same pi version, model, reasoning effort, window and
+compaction settings in both arms; only the extension differs. See the header of
+`bench/run.sh` for what it needs, and `bench/analyze.py` for the per-arm table.
 
 ## License
 

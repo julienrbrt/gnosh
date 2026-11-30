@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// dnaTask is the dna-assembly task of the round-2 benchmark, as the person
+// dnaTask is a benchmark task, the dna-assembly one, as the person
 // typed it. Its last bullet is the one every extension trial left unchecked:
 // the model's fetch of NEB's page returned a security check, and the pops
 // that followed called the design validated.
@@ -116,7 +116,7 @@ func TestKeptFactsShownAtRootAfterPop(t *testing.T) {
 	if again := strings.Join(reps[7].Parts, "\n"); !strings.Contains(again, "(still to confirm)") {
 		t.Errorf("step after a later pop should show the list again:\n%s", again)
 	}
-	if reps[8].Parts != nil && len(reps[8].Parts) != 0 {
+	if len(reps[8].Parts) != 0 {
 		t.Errorf("no pop since: nothing to say, got %q", reps[8].Parts)
 	}
 	if ss.task == "" {

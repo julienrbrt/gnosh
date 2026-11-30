@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Per-trial and per-arm table for the pi vanilla vs pi + pi-gnosh runs.
 
-usage: analyze_piext.py JOBDIR [JOBDIR...]   (each job is one arm)
+usage: analyze.py JOBDIR [JOBDIR...]   (each job is one arm)
 Cost is from the session's own usage at BaseTen-via-OpenRouter list prices
 (input 0.30, cached 0.007, output 1.20 USD/M), the prices FrontierHarness used.
 """

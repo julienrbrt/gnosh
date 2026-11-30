@@ -148,8 +148,8 @@ func (s *Server) room(ctx context.Context, req Request) Reply {
 		ss := s.session(req.Session)
 		s.mu.Lock()
 		// A frame that has already slid maxFrameSlides times is stuck: it is
-		// not popping, so sliding it again only loses more without progress
-		// (one round-2 run slid a single frame 44 times). Leave room-making
+		// not popping, so sliding it again only loses more without progress.
+		// Leave room-making
 		// to the host's own compaction, so a run can never slide worse than
 		// it would compact.
 		for _, c := range cuts {
@@ -340,7 +340,7 @@ func (s *Server) step(req Request) Reply {
 	// pop it with what it has and go on at the same level, before the
 	// bridge stops sliding it and leaves room-making to the host's
 	// compaction (§10.4). This is a correctness guard, so it runs under lean
-	// too; one round-2 run slid a single frame 44 times without popping.
+	// too.
 	if n := len(info.Stack); req.Covered && n > 0 {
 		top := info.Stack[n-1]
 		if c := ss.slides[top.ID]; c >= maxFrameSlides-1 && !ss.toldStuck[top.ID] {
@@ -354,10 +354,8 @@ func (s *Server) step(req Request) Reply {
 	// Back at the root after closing todos: their work is out of context, so
 	// a popped summary is all that is left of it. Point the model at mem and
 	// the files to re-check a result before it relies on it in the final
-	// artifact (a round-2 run popped a design frame with a wrong primer
-	// baked into its summary and wrote the file from that). Once per return
-	// to the root, so it is not a per-turn nudge; a correctness guard, so it
-	// runs under lean too.
+	// artifact. Once per return to the root, so it is not a per-turn nudge;
+	// a correctness guard, so it runs under lean too.
 	kept := ""
 	if ss.keep && ss.poppedSince {
 		kept = keptList(ss.task, ss.unsure)
