@@ -7,8 +7,7 @@
 # Usage: ARM=vanilla|gnosh [TASKS=tasks.txt] [ATTEMPTS=3] [CONC=3] [WINDOW=131072] [RESERVE=32768] [KEEP=20000]
 #        [MAXOUT=32768] [TMULT=1.0] [JOBS=./jobs] [JOBNAME=..] ./run.sh
 # Window 128K with a 32K reserve: pi compacts (or gnosh slides) at 96K, and at that point pi still asks for
-# about 28K of answer (pi-ai caps the answer at window - input - margin), above the largest reply seen in
-# round 1 (21K). Round 1 ran 64K with a 16K reserve (point 48K); see BENCHMARK.md.
+# about 28K of answer (pi-ai caps the answer at window - input - margin), so a long reply is not cut short.
 set -euo pipefail
 cd "$(dirname "$0")"
 ARM=${ARM:?}; TASKS=${TASKS:-tasks.txt}; ATTEMPTS=${ATTEMPTS:-3}; CONC=${CONC:-3}; WINDOW=${WINDOW:-131072}; JOBS=${JOBS:-$PWD/jobs}

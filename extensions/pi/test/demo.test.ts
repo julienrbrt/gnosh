@@ -40,7 +40,7 @@ test("pi-gnosh slides where plain pi summarizes", { skip: !program && "GNOSH_BIN
 });
 
 test("work mem holds no record of is summarized, not slid", { skip: !program && "GNOSH_BIN is not set" }, async () => {
-  // Without the automatic keep (PI_GNOSH_AUTOKEEP=0), as in rounds 1 to 3.
+  // Without the automatic keep (PI_GNOSH_AUTOKEEP=0).
   process.env.PI_GNOSH_AUTOKEEP = "0";
   try {
     const g = await runDemo({ gnosh: true, program, think: false });

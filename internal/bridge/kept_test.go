@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// dnaTask is the dna-assembly task of the round-2 benchmark, as the person
+// dnaTask is a benchmark task, the dna-assembly one, as the person
 // typed it. Its last bullet is the one every extension trial left unchecked:
 // the model's fetch of NEB's page returned a security check, and the pops
 // that followed called the design validated.
