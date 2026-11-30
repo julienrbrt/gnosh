@@ -94,7 +94,8 @@ export default async function (pi: ExtensionAPI) {
   const autokeepMode = process.env.PI_GNOSH_AUTOKEEP !== "0";
   // Todo depth (spec §10.8): a call that would put the session more todos
   // deep than this is not run. PI_GNOSH_MAXDEPTH=0 sets no limit.
-  const maxDepth = Number.isFinite(Number(process.env.PI_GNOSH_MAXDEPTH ?? "")) && process.env.PI_GNOSH_MAXDEPTH !== "" ? Math.max(0, Math.floor(Number(process.env.PI_GNOSH_MAXDEPTH))) : 4;
+  const maxDepthEnv = process.env.PI_GNOSH_MAXDEPTH;
+  const maxDepth = maxDepthEnv === undefined || maxDepthEnv.trim() === "" || !Number.isFinite(Number(maxDepthEnv)) ? 4 : Math.max(0, Math.floor(Number(maxDepthEnv)));
   // Re-ask once (spec §10.8): a reply of reasoning alone, with no call and no
   // answer, would end pi's run; the model is asked to go on instead.
   // PI_GNOSH_REASK=0 turns it off.

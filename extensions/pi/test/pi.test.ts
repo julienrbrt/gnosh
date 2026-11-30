@@ -216,3 +216,23 @@ test("a call that goes past the todo depth limit is not run", { skip: !program &
     delete process.env.PI_GNOSH_MAXDEPTH;
   }
 });
+
+// spec §10.8: the limit is 4 todos deep when PI_GNOSH_MAXDEPTH is not set.
+test("the todo depth limit is 4 by default", { skip: !program && "GNOSH_BIN is not set" }, async () => {
+  delete process.env.PI_GNOSH_MAXDEPTH;
+  const script = [
+    run('mem.Todo("one").Push()', "mem"),
+    run('mem.Todo("two").Push()', "mem"),
+    run('mem.Todo("three").Push()', "mem"),
+    run('mem.Todo("four").Push()', "mem"),
+    run('mem.Todo("five").Push()', "mem"),
+    fauxAssistantMessage(fauxText("done")),
+  ];
+  let n = 0;
+  await withSession(script, (p) => (p === "name" ? `todo-${++n}` : ok), async ({ prompt, sent }) => {
+    await prompt("go");
+    assert.equal(sent.length, 6);
+    assert.ok(!sent[4].some((m) => m.includes("Not run: you are")), "four deep is allowed");
+    assert.ok(sent[5].some((m) => m.includes("Not run: you are 4 todos deep")), sent[5].join("\n"));
+  });
+});
