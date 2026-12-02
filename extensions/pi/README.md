@@ -105,7 +105,9 @@ both:
 - **Todo line.** With no todo open and the context at 40% of pi's point, and
   again at 75%, a session that never used a todo is told that a summary is the
   only way left to make room, and to put the work in one shallow todo. A popped
-  todo's work leaves the context with no summary.
+  todo's work leaves the context with no summary. When pi's point is at most
+  32768 tokens (a 16K or 32K window), it also comes with the first prompt: one
+  tool result can fill most of a small window, so 40% is too late.
 - **Automatic keep (`PI_GNOSH_AUTOKEEP=0` turns it off).** Where the model kept
   nothing in mem, the bridge writes a digest of the work that would slide (what
   the model said, each call, the head of each result) to mem as a thought, with no
@@ -123,7 +125,7 @@ both:
   pi's own summary with reasoning off, so it is not cut off at the output limit;
   if that fails, pi writes it as it would have.
 
-See `spec/gnosh/bridge.md` §10.7 and §10.8.
+See `spec/gnosh/bridge.md` §10.7, §10.8 and §10.9.
 
 ## Use
 

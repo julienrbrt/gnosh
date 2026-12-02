@@ -56,10 +56,16 @@ func (s *Server) prompt(ctx context.Context, req Request) Reply {
 		return rep
 	}
 	rep.System = t.Memory(prompt.MemoryLean)
+	// The small-window todo line goes last after the prompt, lean or not
+	// (§10.9).
+	early := s.earlyTodoLine(req.Session, req.Entries, req.Point)
 	if req.Lean {
 		// Under lean the system text alone introduces mem; the per-prompt
 		// nudges are left out (they bias the model toward mem and frames on
 		// work a plain host would keep in context).
+		if early != "" {
+			rep.Parts = append(rep.Parts, early)
+		}
 		return rep
 	}
 	if req.First && s.opts.Digest != nil {
@@ -70,6 +76,9 @@ func (s *Server) prompt(ctx context.Context, req Request) Reply {
 	rep.Parts = append(rep.Parts, t.MemLine())
 	if line := t.FrameLine(s.framesOf(req.Session, req.Entries), nil); line != "" {
 		rep.Parts = append(rep.Parts, line)
+	}
+	if early != "" {
+		rep.Parts = append(rep.Parts, early)
 	}
 	return rep
 }
@@ -302,6 +311,12 @@ func (s *Server) step(req Request) Reply {
 	// to do there.
 	if req.Nudge && len(info.Stack) == 0 && !ss.framed && !ss.popped && req.Point > 0 && req.Used > 0 {
 		switch pct := req.Used * 100 / req.Point; {
+		case req.Point <= smallPoint && !ss.early:
+			// A small window, and no small-window line yet (the host sent
+			// no point with the prompt): said at the first step (§10.9).
+			ss.early = true
+			ss.rootLevel = max(ss.rootLevel, rootLevelAt(pct))
+			rep.Parts = append(rep.Parts, earlyTodo(req.Point))
 		case pct < 25:
 			ss.rootLevel = 0
 		case pct >= 40 && ss.rootLevel < 1, pct >= 75 && ss.rootLevel < 2:
@@ -514,6 +529,52 @@ func named(slides []transcript.Entry, session string) []transcript.Entry {
 
 // rootNudge is the todo line: the context is pct percent of the way to the
 // point where the host summarizes, and the session stands in no todo.
+// smallPoint is the largest point (§10.9) at which the todo line is said
+// early, with the prompt or at the first step: below it a single tool
+// result can carry the context from under 40% of the point to past it, so
+// the line at 40% comes after the work that should have been in a todo.
+const smallPoint = 32768
+
+// rootLevelAt is how many of the todo line's levels (40% and 75% of the
+// point) pct has reached.
+func rootLevelAt(pct int) int {
+	switch {
+	case pct >= 75:
+		return 2
+	case pct >= 40:
+		return 1
+	}
+	return 0
+}
+
+// earlyTodoLine is the small-window todo line for a prompt (§10.9): said
+// once a session, when point is small and the session never stood in a
+// todo. It is empty otherwise.
+func (s *Server) earlyTodoLine(session string, entries []transcript.Entry, point int) string {
+	if session == "" || point <= 0 || point > smallPoint || s.opts.Texts == nil {
+		return ""
+	}
+	if len(entries) > 0 {
+		if _, info := transcript.View(entries, transcript.ViewOptions{Session: session}); len(info.Stack) > 0 {
+			return ""
+		}
+	}
+	ss := s.session(session)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if ss.early || ss.framed || ss.popped {
+		return ""
+	}
+	ss.early = true
+	return earlyTodo(point)
+}
+
+// earlyTodo is the todo line for a small window, said before the context
+// fills: the room is small, so the work goes in a todo from the start.
+func earlyTodo(point int) string {
+	return fmt.Sprintf("Your context is small: it is summarized at about %d tokens, and you are working in no todo, so once it fills a summary written over all of it is the only way to make room. Put the work in a todo now, before you go on: enter one for the task by calling the gnovm_run tool with name \"mem\" and code `mem.Todo(\"what you are doing, in a few plain words\").Push()`: a sentence, not a name like \"fix-the-bug\", which mem refuses (mem is a Gno machine, not a shell command, and Gno is Go, not Python), keep what you find with `mem.Think(\"…\")` as you go, and pop it with its result when done. Keep todos shallow: pop one before you open the next. The work of a todo you pop leaves your context with no summary, and its result stays.", point)
+}
+
 func rootNudge(pct int) string {
 	return fmt.Sprintf("Your context is about %d%% of the way to the point where it is summarized, and you are working in no todo, so a summary written over all of it is the only way to make room. Put the work in a todo: enter one for what you are doing now with `mem.Todo(\"title\").Push()`, keep what you find with `mem.Think(\"…\")`, and pop it with its result when done. Keep todos shallow: pop one before you open the next. The work of a todo you pop leaves your context with no summary, and its result stays.", pct)
 }

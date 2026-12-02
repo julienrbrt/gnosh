@@ -35,6 +35,7 @@ process.
 | 10.7 | `nudge`: the todo line at 40% and 75% of the point with the session in no todo, once per level, again after the context stood low | `step`, `rootNudge` | `TestStepNudgesWorkInNoTodo`, `TestStepNoNudgeInsideTodo` |
 | 10.8 | the todo line is said only to a session that never stood in a todo, asks for one shallow todo, and does not say to split; the stuck-frame line says to go on at the same level | `step`, `rootNudge`, `session.framed` | `TestStepNoNudgeAfterATodo`, `TestRootNudgeWording` |
 | 10.8 | `max_depth` on `call`: a call that enters todos (and pops none) past the limit is not run, with a line to pop first | `call`, `tooDeep` | `TestCallRefusedPastDepthLimit` |
+| 10.9 | at a point of at most 32768, the todo line with the first prompt (`point` on `prompt`, lean too) or else at the first `step`, once a session; not in a todo, not at a larger point | `prompt`, `step`, `earlyTodoLine`, `earlyTodo` | `TestSmallWindowTodoLineWithThePrompt`, `TestSmallWindowTodoLineAtTheFirstStep`, `TestSmallWindowTodoLineOnlyWhenSmall` |
 | 11 | `prompt` with `text` starts a turn | `prompt`, `Turns.Prompt` | `TestSpec11CallAndPrompt` |
 | 11 | a refused close is the call's error; a refused close the turn would end in sends the model back once | `memjoin` `checkCloses`, `closeDriver` | `TestBridgeCloseCheckAndSendBack` |
 | 11.0 | `end` asks a session's drivers in order, with checkpoints | `end`; `agent.HostDrivers`; `memjoin` `bridgeHost.End` | `TestBridgeReviewAndJudge`, `TestHostDrivers` |
