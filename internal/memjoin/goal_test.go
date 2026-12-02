@@ -294,3 +294,60 @@ func TestJudgeCutOffRetriedAndSentBackOnce(t *testing.T) {
 	reqs := w.script.requests()
 	has(t, "the send-back", lastUser(t, reqs[6]), "The check of `"+task+"` found it not met: its check could not run (")
 }
+
+// A close that could not be checked sends the agent back once per todo. A
+// later close of the same todo that the judge does check earns that send-back
+// back: the next close whose check cannot run sends the agent back again, and
+// only the close after that stands unchecked.
+func TestJudgeUncheckedEarnsBackItsSendBack(t *testing.T) {
+	const task = "read-notes"
+	w := newWorld(t,
+		reply(memCall("a1", `mem.Todo("read the notes", "read notes.txt").Push()`)),
+		reply(memCall("a2", `mem.Next()`)),
+		reply(call("a3", "Read", map[string]any{"file_path": "notes.txt"})),
+		reply(memCall("a4", `mem.Pop("notes.txt says hello")`)),
+		reply(memCall("a5", `mem.Pop("its todo is done: notes.txt says hello")`)),
+		says("Done."),
+		// Sent back: the check could not run.
+		reply(call("a6", "Read", map[string]any{"file_path": "notes.txt"})),
+		reply(memCall("a7", `mem.Done("`+task+`", "Read notes.txt → hello")`)),
+		says("Shown."),
+		// Sent back: the check ran and found the task not met.
+		reply(call("a8", "Read", map[string]any{"file_path": "notes.txt"})),
+		reply(memCall("a9", `mem.Done("`+task+`", "Read notes.txt twice → hello")`)),
+		says("Shown again."),
+		// Sent back: the check could not run, once more.
+		reply(call("a10", "Read", map[string]any{"file_path": "notes.txt"})),
+		reply(memCall("a11", `mem.Done("`+task+`", "Read notes.txt thrice → hello")`)),
+		says("Shown a third time."),
+	)
+	w.Write("notes.txt", "hello\n")
+	judges := 0
+	w.script.onSide = func(kind string, r apptest.Request) *apptest.Reply {
+		if kind != sideJudge {
+			return nil
+		}
+		judges++
+		if judges == 3 {
+			return &apptest.Reply{Text: `{"ok": false, "reason": "notes.txt was read once only."}`}
+		}
+		return &apptest.Reply{Text: `{"ok": tr`, Finish: "length"}
+	}
+	r := w.run("-y", "-p", "read the notes")
+	r.wantCode(t, 0)
+	w.script.done()
+
+	if judges != 7 {
+		t.Fatalf("the judge was asked %d times, want 7: twice, once, twice, and twice for a fourth close that stands", judges)
+	}
+	if n := strings.Count(r.err, "It is open again, and the agent goes back to show it."); n != 2 {
+		t.Errorf("the agent is sent back to show the task %d times, want 2 (once before the judge ran, once after):\n%s", n, r.err)
+	}
+	// The fourth close, after the third was sent back, is the one that stands.
+	if n := strings.Count(r.err, "so it stands unchecked"); n != 1 {
+		t.Errorf("%d closes stand unchecked, want 1 (the close after the last send-back):\n%s", n, r.err)
+	}
+	// The close that stands unchecked is the one after the last send-back, not
+	// the third close: the counts above say so (without the reset, the third
+	// close stands and the agent is sent back to show it once only).
+}

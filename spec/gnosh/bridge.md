@@ -345,8 +345,11 @@ replaces it):
   bytes); `notice` says a digest was kept. When mem refuses it (mem keeps no
   secrets), it is kept again with the value after a word naming a secret and
   the end of every run of 20 or more non-space characters cut short. If mem
-  refuses that too, or the cut holds nothing to digest, nothing slides. The
-  6-slide limit of §10.4 still holds.
+  refuses that too, or the cut holds nothing to digest, or has no todo to put
+  it on, nothing slides. A slide over several frames plans one cut per frame
+  and keeps a digest for each in turn; when mem refuses a later one, nothing
+  slides and `notice` says that the digest of the cuts before it stays in mem,
+  since it cannot be taken back. The 6-slide limit of §10.4 still holds.
 
 ### 10.8 `max_depth`, and the todo line kept in bounds
 

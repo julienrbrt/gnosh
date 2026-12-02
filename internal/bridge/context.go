@@ -145,6 +145,11 @@ func (s *Server) room(ctx context.Context, req Request) Reply {
 			rep.NewSlides = []transcript.Entry{}
 			rep.Freed, rep.Parts = 0, nil
 			rep.Notice = fmt.Sprintf("nothing slid: %s holds work mem has no record of, so it is left to a summary", what)
+			if len(digests) > 0 {
+				// The digests of the cuts before this one are in mem already,
+				// and cannot be taken back: say so, since nothing left the context.
+				rep.Notice += fmt.Sprintf(" (a digest of %d other cut(s) had been kept in mem before this one could not be; it stays there, though nothing slid)", len(digests))
+			}
 			if s.opts.Log != nil {
 				s.opts.Log("gnosh bridge: " + rep.Notice)
 			}
@@ -336,8 +341,20 @@ func (s *Server) step(req Request) Reply {
 			rep.Parts = append(rep.Parts, t.SlideSoon(top.ID))
 		}
 	}
+	// The replies since the mem reminder was last given: the entries after
+	// the one it was given after, or all of them when the host's conversation
+	// no longer holds that entry (a summary replaced it).
+	from := 0
+	if ss.remindedAfter != "" {
+		for i, e := range req.Entries {
+			if e.UUID == ss.remindedAfter {
+				from = i + 1
+				break
+			}
+		}
+	}
 	replies := 0
-	for i := len(req.Entries) - 1; i >= 0 && i >= ss.remindedAt; i-- {
+	for i := len(req.Entries) - 1; i >= from; i-- {
 		e := &req.Entries[i]
 		if e.Type != transcript.TypeAssistant {
 			continue
@@ -348,7 +365,7 @@ func (s *Server) step(req Request) Reply {
 		replies++
 	}
 	if !req.Lean && replies >= remindAfter {
-		ss.remindedAt = len(req.Entries)
+		ss.remindedAfter = req.Entries[len(req.Entries)-1].UUID
 		rep.Parts = append(rep.Parts, t.MemReminder(frames, nil))
 	}
 	// A frame close to its slide limit is stuck: tell the model, once, to

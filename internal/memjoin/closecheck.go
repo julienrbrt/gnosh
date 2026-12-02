@@ -48,7 +48,7 @@ type reviewState struct {
 	judged map[string]int64
 	// unchecked holds the top-level todos whose close the turn-end judge
 	// could not judge and that the agent was sent back for: it is sent
-	// back once a todo.
+	// back once a todo, until a close of it is judged.
 	unchecked map[string]bool
 }
 
